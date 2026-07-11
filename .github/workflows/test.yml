@@ -7,14 +7,14 @@ on:
   pull_request:
     branches: [main, dev]
     paths:
-      - 'server/**'
-      - 'client/**'
-      - 'shared/**'
-      - '.github/workflows/test.yml'
+      - "server/**"
+      - "client/**"
+      - "shared/**"
+      - ".github/workflows/test.yml"
 
 jobs:
   i18n-parity:
-    name: i18n Key Parity
+    name: i18n Key and Chinese Text Audit
     runs-on: ubuntu-latest
 
     steps:
@@ -26,6 +26,9 @@ jobs:
 
       - name: Check i18n key parity
         run: node shared/scripts/i18n-parity.mjs --strict
+
+      - name: Check Simplified Chinese text
+        run: node shared/scripts/i18n-zh-audit.mjs
 
   shared-contracts:
     name: Shared Contracts (Zod)
