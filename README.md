@@ -16,6 +16,8 @@
 
 A self-hosted, real-time collaborative travel planner — with maps, budgets, packing lists, a journal, and AI built in.
 
+> Mainland China adaptation work is documented in [简体中文开发说明](docs/china-development.md).
+
 <br />
 
 <a href="https://demo.liketrek.com"><img alt="Demo" src="https://img.shields.io/badge/Demo-try-111827?style=for-the-badge" /></a>
