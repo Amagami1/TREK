@@ -54,6 +54,16 @@ TREK_REGION=cn
 
 `/api/config` 只向未登录客户端提供这些非敏感默认值。地图或路线服务的真实 Key 不属于该接口，必须保存在未提交的环境配置或服务端加密存储中。
 
+## 地图 Provider 与坐标边界
+
+TREK 的数据库、API 和前端业务模型统一使用 WGS-84。地图 Provider 通过服务端注册表选择；当前 `global` 适配器保留原有 Google Places/OpenStreetMap 行为，后续 Provider 使用同一套地点搜索、补全、详情和逆地理编码接口。
+
+```bash
+TREK_MAPS_PROVIDER=global
+```
+
+Provider 如果原生使用 GCJ-02，只能在其 HTTP 请求和响应边界转换坐标：发出请求前由 WGS-84 转为 GCJ-02，返回地点后再转回 WGS-84。不得把 Provider 原始坐标直接写入行程或地点数据，否则切换底图、跨境旅行或更换 Provider 时会产生位置偏移。
+
 ## 中国适配安全基线
 
 每次修改账号、协作、离线同步、地图 Provider 或数据模型后，至少运行：
