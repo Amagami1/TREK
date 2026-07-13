@@ -8,17 +8,10 @@ import type {
   MapsResolveUrlResult,
 } from '@trek/shared';
 import { DatabaseService } from '../database/database.service';
-import {
-  searchPlaces,
-  autocompletePlaces,
-  getPlaceDetails,
-  getPlaceDetailsExpanded,
-  getPlacePhoto,
-  reverseGeocode,
-  resolveGoogleMapsUrl,
-  searchOverpassPois,
-} from '../../services/mapsService';
+import { getPlacePhoto, resolveGoogleMapsUrl, searchOverpassPois } from '../../services/mapsService';
 import { serveFilePath } from '../../services/placePhotoCache';
+import { GlobalMapProvider } from './providers/global-map.provider';
+import { MapProviderRegistry } from './providers/map-provider.registry';
 
 type LocationBias = { low: { lat: number; lng: number }; high: { lat: number; lng: number } };
 
@@ -34,7 +27,14 @@ type LocationBias = { low: { lat: number; lng: number }; high: { lat: number; ln
  */
 @Injectable()
 export class MapsService {
-  constructor(private readonly database: DatabaseService) {}
+  private readonly providerRegistry: MapProviderRegistry;
+
+  constructor(
+    private readonly database: DatabaseService,
+    providerRegistry?: MapProviderRegistry,
+  ) {
+    this.providerRegistry = providerRegistry ?? new MapProviderRegistry(new GlobalMapProvider());
+  }
 
   private isSettingDisabled(key: string): boolean {
     const row = this.database.get<{ value: string }>(
@@ -57,19 +57,19 @@ export class MapsService {
   }
 
   search(userId: number, query: string, lang?: string, locationBias?: { lat: number; lng: number; radius?: number }): Promise<MapsSearchResult> {
-    return searchPlaces(userId, query, lang, locationBias) as Promise<MapsSearchResult>;
+    return this.providerRegistry.configured().search({ userId, query, language: lang, locationBias });
   }
 
   autocomplete(userId: number, input: string, lang?: string, locationBias?: LocationBias): Promise<MapsAutocompleteResult> {
-    return autocompletePlaces(userId, input, lang, locationBias) as Promise<MapsAutocompleteResult>;
+    return this.providerRegistry.configured().autocomplete({ userId, input, language: lang, locationBias });
   }
 
   details(userId: number, placeId: string, lang?: string): Promise<MapsPlaceDetailsResult> {
-    return getPlaceDetails(userId, placeId, lang) as Promise<MapsPlaceDetailsResult>;
+    return this.providerRegistry.configured().details({ userId, placeId, language: lang });
   }
 
   detailsExpanded(userId: number, placeId: string, lang: string | undefined, refresh: boolean): Promise<MapsPlaceDetailsResult> {
-    return getPlaceDetailsExpanded(userId, placeId, lang, refresh) as Promise<MapsPlaceDetailsResult>;
+    return this.providerRegistry.configured().details({ userId, placeId, language: lang, expanded: true, refresh });
   }
 
   photo(userId: number, placeId: string, lat: number, lng: number, name?: string): Promise<MapsPlacePhotoResult> {
@@ -81,7 +81,10 @@ export class MapsService {
   }
 
   reverse(lat: string, lng: string, lang?: string): Promise<MapsReverseResult> {
-    return reverseGeocode(lat, lng, lang) as Promise<MapsReverseResult>;
+    return this.providerRegistry.configured().reverse({
+      point: { lat: Number(lat), lng: Number(lng) },
+      language: lang,
+    });
   }
 
   resolveUrl(url: string): Promise<MapsResolveUrlResult> {
