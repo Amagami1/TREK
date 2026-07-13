@@ -4,7 +4,7 @@ Production-ready setup using Docker Compose with security hardening enabled.
 
 ## Compose File
 
-See https://github.com/mauriceboe/TREK/blob/main/docker-compose.yml
+See https://github.com/Amagami1/TREK/blob/main/docker-compose.yml
 
 ## Security Hardening Explained
 
@@ -66,15 +66,15 @@ Three tag strategies are available:
 
 | Tag | Example | Behavior |
 |---|---|---|
-| `latest` | `mauriceboe/trek:latest` | Always the newest release across all major versions |
-| Major version | `mauriceboe/trek:3` | Latest release pinned to that major version |
-| Full version | `mauriceboe/trek:3.0.15` | Exact release; never changes |
+| `latest` | `ghcr.io/amagami1/trek:latest` | Always the newest release across all major versions |
+| Major version | `ghcr.io/amagami1/trek:3` | Latest release pinned to that major version |
+| Full version | `ghcr.io/amagami1/trek:3.0.15` | Exact release; never changes |
 
 The compose file above uses `latest`. To pin, change the `image:` line:
 
 ```yaml
-image: mauriceboe/trek:3        # track major version 3
-image: mauriceboe/trek:3.0.15   # pin to exact release
+image: ghcr.io/amagami1/trek:3        # track major version 3
+image: ghcr.io/amagami1/trek:3.0.15   # pin to exact release
 ```
 
 ## Start TREK

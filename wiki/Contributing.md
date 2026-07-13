@@ -4,7 +4,7 @@ Thanks for your interest in contributing to TREK! Here are the guidelines for su
 
 ## Before You Start
 
-- **Ask in Discord first** — Before writing any code, pitch your idea in the `#github-pr` channel on our [Discord server](https://discord.gg/NhZBDSd4qW). We'll let you know if the PR is wanted and give direction. PRs without prior approval will be closed
+- **Discuss substantial changes first** — Open a [GitHub Discussion](https://github.com/Amagami1/TREK/discussions) before starting a large feature or architectural change
 - **Check existing issues** — Look for open issues or discussions before starting work
 - **Target the `dev` branch** — All PRs must be opened against `dev`, not `main`. Exception: PRs that only modify files under `wiki/` may target any branch
 - **One thing per PR** — Keep PRs focused on a single change. Don't bundle unrelated fixes
@@ -40,7 +40,7 @@ Follow the template provided by default (.github/PULL_REQUEST_TEMPLATE.md).
 
 ### What Will Get Your PR Closed
 
-- PRs that weren't discussed and approved in `#github-pr` on Discord first
+- PRs that add substantial features without prior discussion
 - PRs that add unnecessary complexity (e.g. a redo button when undo already exists)
 - PRs with breaking changes
 - PRs that change code style or formatting across unrelated files

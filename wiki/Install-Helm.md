@@ -1,18 +1,18 @@
 # Install: Helm
 
-Deploy TREK on Kubernetes using the official Helm chart.
+Deploy TREK on Kubernetes using the repository's Helm chart.
 
-## Add the Chart Repository
+## Get the Chart
 
 ```bash
-helm repo add trek https://mauriceboe.github.io/TREK
-helm repo update
+git clone https://github.com/Amagami1/TREK.git
+cd TREK
 ```
 
 ## Basic Install
 
 ```bash
-helm install trek trek/trek
+helm install trek ./charts/trek
 ```
 
 This deploys TREK with default values: a `ClusterIP` service on port 3000, 1 Gi PVCs for data and uploads, and no ingress.
@@ -24,7 +24,7 @@ This deploys TREK with default values: a `ClusterIP` service on port 3000, 1 Gi 
 **Option 1 — Let the chart generate a random key (recommended for new installs):**
 
 ```bash
-helm install trek trek/trek --set generateEncryptionKey=true
+helm install trek ./charts/trek --set generateEncryptionKey=true
 ```
 
 The chart generates a 32-character alphanumeric key at install time and preserves it across upgrades. Note that this differs from the 64-character hex key produced by `openssl rand -hex 32` — both formats are accepted by the server.
@@ -32,7 +32,7 @@ The chart generates a 32-character alphanumeric key at install time and preserve
 **Option 2 — Set an explicit key:**
 
 ```bash
-helm install trek trek/trek \
+helm install trek ./charts/trek \
   --set secretEnv.ENCRYPTION_KEY=$(openssl rand -hex 32)
 ```
 
@@ -42,7 +42,7 @@ helm install trek trek/trek \
 kubectl create secret generic trek-secrets \
   --from-literal=ENCRYPTION_KEY=$(openssl rand -hex 32)
 
-helm install trek trek/trek \
+helm install trek ./charts/trek \
   --set existingSecret=trek-secrets
 ```
 
@@ -72,7 +72,7 @@ helm install trek trek/trek \
 
 ```yaml
 image:
-  repository: mauriceboe/trek
+  repository: ghcr.io/amagami1/trek
   # tag: latest        # defaults to the chart's appVersion
   pullPolicy: IfNotPresent
 
@@ -187,7 +187,7 @@ helm upgrade trek trek/trek
 
 ## Full Values Reference
 
-See the [`charts/README.md`](https://github.com/mauriceboe/TREK/blob/main/charts/README.md) for all available values.
+See the [`charts/README.md`](https://github.com/Amagami1/TREK/blob/main/charts/README.md) for all available values.
 
 ## Next Steps
 

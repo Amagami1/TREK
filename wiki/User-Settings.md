@@ -20,7 +20,7 @@ If your account requires MFA setup, TREK redirects you directly to the **Account
 | Integrations | Photo providers (Immich, Synology, etc.) and MCP OAuth clients / API tokens | Only when the Memories or MCP addon is enabled |
 | Offline | Cached trips, pending changes, re-sync and clear cache | Always |
 | Account | Username, email, password, MFA (TOTP + backup codes), avatar, delete account | Always |
-| About | App version, links to Ko-fi / Buy Me a Coffee / Discord / GitHub (bug reports, feature requests) / Wiki | Only when version metadata is available |
+| About | App version and GitHub links for bug reports, feature requests, and the Wiki | Only when version metadata is available |
 
 ## Display tab
 

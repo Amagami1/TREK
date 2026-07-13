@@ -16,7 +16,7 @@ function buildRelease(overrides = {}) {
     published_at: '2025-01-15T12:00:00Z',
     created_at: '2025-01-15T12:00:00Z',
     prerelease: false,
-    author: { login: 'mauriceboe' },
+    author: { login: 'Amagami1' },
     ...overrides,
   };
 }
@@ -40,37 +40,29 @@ afterEach(() => {
 });
 
 describe('GitHubPanel', () => {
-  it('FE-ADMIN-GH-001: support link cards always render', async () => {
+  it('FE-ADMIN-GH-001: project link cards render without legacy promotions', async () => {
     render(<GitHubPanel />);
     await waitFor(() =>
       expect(screen.queryByRole('status')).not.toBeInTheDocument(),
     );
-    expect(screen.getByText('Ko-fi')).toBeInTheDocument();
-    expect(screen.getByText('Buy Me a Coffee')).toBeInTheDocument();
-    expect(screen.getByText('Discord')).toBeInTheDocument();
+    expect(screen.queryByText('Ko-fi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Buy Me a Coffee')).not.toBeInTheDocument();
+    expect(screen.queryByText('Discord')).not.toBeInTheDocument();
     expect(screen.getByText('Report a Bug')).toBeInTheDocument();
     expect(screen.getByText('Feature Request')).toBeInTheDocument();
     expect(screen.getByText('Wiki')).toBeInTheDocument();
   });
 
-  it('FE-ADMIN-GH-002: all support links have correct href and target=_blank', async () => {
+  it('FE-ADMIN-GH-002: project links target the owned repository', async () => {
     render(<GitHubPanel />);
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
 
-    const kofi = screen.getByText('Ko-fi').closest('a')!;
-    expect(kofi).toHaveAttribute('href', 'https://ko-fi.com/mauriceboe');
-    expect(kofi).toHaveAttribute('target', '_blank');
-    expect(kofi).toHaveAttribute('rel', 'noopener noreferrer');
-
-    const bmc = screen.getByText('Buy Me a Coffee').closest('a')!;
-    expect(bmc).toHaveAttribute('href', 'https://buymeacoffee.com/mauriceboe');
-    expect(bmc).toHaveAttribute('target', '_blank');
-    expect(bmc).toHaveAttribute('rel', 'noopener noreferrer');
-
-    const discord = screen.getByText('Discord').closest('a')!;
-    expect(discord).toHaveAttribute('href', 'https://discord.gg/NhZBDSd4qW');
-    expect(discord).toHaveAttribute('target', '_blank');
-    expect(discord).toHaveAttribute('rel', 'noopener noreferrer');
+    for (const label of ['Report a Bug', 'Feature Request', 'Wiki']) {
+      const link = screen.getByText(label).closest('a')!;
+      expect(link).toHaveAttribute('href', expect.stringContaining('github.com/Amagami1/TREK'));
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
   });
 
   it('FE-ADMIN-GH-003: loading spinner shown while fetching releases', () => {
@@ -99,8 +91,8 @@ describe('GitHubPanel', () => {
   });
 
   it('FE-ADMIN-GH-005: releases render in timeline', async () => {
-    const r1 = buildRelease({ id: 1, tag_name: 'v1.0.0', author: { login: 'mauriceboe' } });
-    const r2 = buildRelease({ id: 2, tag_name: 'v1.1.0', author: { login: 'mauriceboe' } });
+    const r1 = buildRelease({ id: 1, tag_name: 'v1.0.0', author: { login: 'Amagami1' } });
+    const r2 = buildRelease({ id: 2, tag_name: 'v1.1.0', author: { login: 'Amagami1' } });
     server.use(
       http.get('/api/admin/github-releases', () => HttpResponse.json([r1, r2])),
     );
@@ -108,7 +100,7 @@ describe('GitHubPanel', () => {
     await screen.findByText('v1.0.0');
     expect(screen.getByText('v1.1.0')).toBeInTheDocument();
     // Author label
-    const authorLabels = screen.getAllByText(/mauriceboe/);
+    const authorLabels = screen.getAllByText(/Amagami1/);
     expect(authorLabels.length).toBeGreaterThan(0);
     // Some date should be visible (non-empty)
     const dateEls = document.querySelectorAll('[class*="text-"]');
@@ -270,17 +262,9 @@ describe('GitHubPanel', () => {
     expect(anchor).toHaveAttribute('href', '#');
   });
 
-  it('FE-ADMIN-GH-016: support card hover effects fire without error', async () => {
+  it('FE-ADMIN-GH-016: project card hover effects fire without error', async () => {
     render(<GitHubPanel />);
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
-
-    const kofiLink = screen.getByText('Ko-fi').closest('a')!;
-    fireEvent.mouseEnter(kofiLink);
-    fireEvent.mouseLeave(kofiLink);
-
-    const discordLink = screen.getByText('Discord').closest('a')!;
-    fireEvent.mouseEnter(discordLink);
-    fireEvent.mouseLeave(discordLink);
 
     const bugLink = screen.getByText('Report a Bug').closest('a')!;
     fireEvent.mouseEnter(bugLink);
@@ -294,12 +278,7 @@ describe('GitHubPanel', () => {
     fireEvent.mouseEnter(wikiLink);
     fireEvent.mouseLeave(wikiLink);
 
-    const bmcLink = screen.getByText('Buy Me a Coffee').closest('a')!;
-    fireEvent.mouseEnter(bmcLink);
-    fireEvent.mouseLeave(bmcLink);
-
-    // All links still visible
-    expect(screen.getByText('Ko-fi')).toBeInTheDocument();
+    expect(screen.getByText('Report a Bug')).toBeInTheDocument();
   });
 
   it('FE-ADMIN-GH-012: clicking "Load more" appends next page', async () => {

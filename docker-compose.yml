@@ -1,6 +1,8 @@
 services:
   app:
-    image: mauriceboe/trek:dev
+    build:
+      context: .
+    image: trek:local
     container_name: trek
     read_only: true
     security_opt:
