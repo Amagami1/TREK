@@ -34,6 +34,9 @@ type Defaults = {
   default_currency?: string
   blur_booking_codes?: boolean
   map_tile_url?: string
+  default_lat?: number
+  default_lng?: number
+  default_zoom?: number
   map_provider?: string
   mapbox_access_token?: string
   mapbox_style?: string
@@ -109,6 +112,9 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
   const [mapTileUrl, setMapTileUrl] = useState('')
   const [mapboxToken, setMapboxToken] = useState('')
   const [mapboxStyle, setMapboxStyle] = useState('')
+  const [defaultLat, setDefaultLat] = useState<number | string>(48.8566)
+  const [defaultLng, setDefaultLng] = useState<number | string>(2.3522)
+  const [defaultZoom, setDefaultZoom] = useState<number | string>(10)
 
   useEffect(() => {
     adminApi.getDefaultUserSettings().then((data: Defaults) => {
@@ -117,6 +123,9 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
       setMapTileUrl(data.map_tile_url || '')
       setMapboxToken(data.mapbox_access_token || '')
       setMapboxStyle(provider === 'leaflet' ? (data.mapbox_style || '') : styleForProvider(provider, provider === 'maplibre-gl' ? data.maplibre_style : data.mapbox_style))
+      setDefaultLat(data.default_lat ?? 48.8566)
+      setDefaultLng(data.default_lng ?? 2.3522)
+      setDefaultZoom(data.default_zoom ?? 10)
       setLoaded(true)
     }).catch(() => setLoaded(true))
   }, [])
@@ -136,6 +145,9 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
       const updated = await adminApi.updateDefaultUserSettings({ [key]: null })
       setDefaults(updated)
       if (key === 'map_tile_url') setMapTileUrl('')
+      if (key === 'default_lat') setDefaultLat(48.8566)
+      if (key === 'default_lng') setDefaultLng(2.3522)
+      if (key === 'default_zoom') setDefaultZoom(10)
       if (key === 'mapbox_access_token') setMapboxToken('')
       if (key === 'mapbox_style' || key === 'maplibre_style') {
         const provider = normalizeProvider(defaults.map_provider)
@@ -166,8 +178,8 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
     name: 'Preview center',
     description: null,
     notes: null,
-    lat: 48.8566,
-    lng: 2.3522,
+    lat: Number(defaultLat),
+    lng: Number(defaultLng),
     address: null,
     category_id: null,
     price: null,
@@ -183,7 +195,7 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
     website: null,
     phone: null,
     created_at: Date(),
-  }], [])
+  }], [defaultLat, defaultLng])
 
   if (!loaded) {
     return <p className="text-content-faint" style={{ fontSize: 'calc(12px * var(--fs-scale-body, 1))', fontStyle: 'italic', padding: 16 }}>Loading…</p>
@@ -332,6 +344,58 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-slate-400 focus:border-transparent"
         />
         <p className="text-xs mt-1 text-content-faint">{t('settings.mapDefaultHint')}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" style={{ marginTop: 12 }}>
+          <div>
+            <label className="block text-xs font-medium mb-1 text-content-secondary">
+              {t('settings.latitude')} <ResetButton field="default_lat" />
+            </label>
+            <input
+              type="number"
+              step="any"
+              value={defaultLat}
+              onChange={e => setDefaultLat(e.target.value)}
+              onBlur={() => {
+                const value = Number(defaultLat)
+                if (Number.isFinite(value)) save({ default_lat: value })
+              }}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1 text-content-secondary">
+              {t('settings.longitude')} <ResetButton field="default_lng" />
+            </label>
+            <input
+              type="number"
+              step="any"
+              value={defaultLng}
+              onChange={e => setDefaultLng(e.target.value)}
+              onBlur={() => {
+                const value = Number(defaultLng)
+                if (Number.isFinite(value)) save({ default_lng: value })
+              }}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1 text-content-secondary">
+              Zoom <ResetButton field="default_zoom" />
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="22"
+              step="1"
+              value={defaultZoom}
+              onChange={e => setDefaultZoom(e.target.value)}
+              onBlur={() => {
+                const value = Number(defaultZoom)
+                if (Number.isFinite(value)) save({ default_zoom: value })
+              }}
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+            />
+          </div>
+        </div>
         <div style={{ position: 'relative', height: '200px', width: '100%', marginTop: 12 }}>
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {React.createElement(MapView as any, {
@@ -343,8 +407,8 @@ export default function DefaultUserSettingsTab(): React.ReactElement {
             onMarkerClick: null,
             onMapClick: null,
             onMapContextMenu: null,
-            center: [48.8566, 2.3522],
-            zoom: 10,
+            center: [Number(defaultLat), Number(defaultLng)],
+            zoom: Number(defaultZoom),
             tileUrl: mapTileUrl,
             fitKey: null,
             dayOrderMap: [],

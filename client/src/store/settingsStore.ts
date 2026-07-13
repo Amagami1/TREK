@@ -1,15 +1,18 @@
 import { create } from 'zustand'
 import { settingsApi } from '../api/client'
 import type { Settings } from '../types'
-import { DEFAULT_APPEARANCE } from '@trek/shared'
+import { DEFAULT_APPEARANCE, type PublicConfig } from '@trek/shared'
 import { getApiErrorMessage } from '../types'
 import { SUPPORTED_LANGUAGE_CODES } from '../i18n/supportedLanguages'
+import { resolveInitialLanguage } from '../i18n/initialLanguage'
 
 interface SettingsState {
   settings: Settings
   isLoaded: boolean
+  hasLoadedUserSettings: boolean
 
   loadSettings: () => Promise<void>
+  applyInstanceDefaults: (config: PublicConfig, browserLanguage?: string | null) => void
   updateSetting: (key: keyof Settings, value: Settings[keyof Settings]) => Promise<void>
   setLanguageLocal: (lang: string) => void
   setLanguageTransient: (lang: string) => void
@@ -49,6 +52,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     // chosen" (fall back to home + defaults) from an explicitly emptied list.
   },
   isLoaded: false,
+  hasLoadedUserSettings: false,
 
   loadSettings: async () => {
     try {
@@ -56,11 +60,40 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set((state) => ({
         settings: { ...state.settings, ...data.settings },
         isLoaded: true,
+        hasLoadedUserSettings: true,
       }))
     } catch (err: unknown) {
       set({ isLoaded: true })
       console.error('Failed to load settings:', err)
     }
+  },
+
+  applyInstanceDefaults: (config, browserLanguage = null) => {
+    // A slower public-config response must never overwrite authenticated user
+    // settings that have already loaded.
+    if (get().hasLoadedUserSettings) return
+
+    const language = resolveInitialLanguage({
+      storedLanguage: typeof localStorage !== 'undefined' ? localStorage.getItem('app_language') : null,
+      browserLanguage,
+      instanceLanguage: config.defaultLanguage,
+      priority: config.languagePriority,
+    })
+    set((state) => ({
+      settings: {
+        ...state.settings,
+        language,
+        default_currency: config.defaultCurrency,
+        temperature_unit: config.temperatureUnit,
+        distance_unit: config.distanceUnit,
+        time_format: config.timeFormat,
+        default_lat: config.mapCenter.lat,
+        default_lng: config.mapCenter.lng,
+        default_zoom: config.mapCenter.zoom,
+        dashboard_fx_from: config.dashboardFx.from,
+        dashboard_fx_to: config.dashboardFx.to,
+      },
+    }))
   },
 
   updateSetting: async (key: keyof Settings, value: Settings[keyof Settings]) => {

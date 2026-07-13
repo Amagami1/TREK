@@ -1,6 +1,7 @@
 import { db } from '../db/database';
 import { decrypt_api_key, maybe_encrypt_api_key } from './apiKeyCrypto';
 import { normalizeAppearance } from '@trek/shared';
+import { REGION_USER_DEFAULTS } from '../config/instanceDefaults';
 
 const ENCRYPTED_SETTING_KEYS = new Set(['webhook_url', 'ntfy_token', 'mapbox_access_token', 'llm_api_key']);
 // Encrypted keys that are masked (••••••••) when returned to the client.
@@ -17,6 +18,9 @@ export const DEFAULTABLE_USER_SETTING_KEYS = [
   'default_currency',
   'blur_booking_codes',
   'map_tile_url',
+  'default_lat',
+  'default_lng',
+  'default_zoom',
   // Instance-wide GL map defaults: admins can set Mapbox token/style or
   // tokenless MapLibre/OpenFreeMap style defaults for new users (#920).
   'map_provider',
@@ -46,6 +50,12 @@ const VALID_VALUES: Partial<Record<DefaultableKey, unknown[]>> = {
 };
 
 const BOOLEAN_KEYS = new Set<DefaultableKey>(['blur_booking_codes', 'mapbox_3d_enabled', 'mapbox_quality_mode', 'llm_multimodal']);
+
+const NUMBER_RANGES: Partial<Record<DefaultableKey, readonly [number, number]>> = {
+  default_lat: [-90, 90],
+  default_lng: [-180, 180],
+  default_zoom: [0, 22],
+};
 
 function parseValue(raw: string): unknown {
   try { return JSON.parse(raw); } catch { return raw; }
@@ -92,6 +102,10 @@ export function setAdminUserDefaults(partial: Record<string, unknown>): void {
       if (BOOLEAN_KEYS.has(typedKey) && typeof value !== 'boolean') {
         throw new Error(`Setting ${key} must be a boolean`);
       }
+      const range = NUMBER_RANGES[typedKey];
+      if (range && (typeof value !== 'number' || !Number.isFinite(value) || value < range[0] || value > range[1])) {
+        throw new Error(`Setting ${key} must be a number between ${range[0]} and ${range[1]}`);
+      }
       const allowed = VALID_VALUES[typedKey];
       if (allowed && !allowed.includes(value)) {
         throw new Error(`Invalid value for ${key}: ${value}`);
@@ -111,9 +125,7 @@ export function setAdminUserDefaults(partial: Record<string, unknown>): void {
   }
 }
 
-export function getUserSettings(userId: number): Record<string, unknown> {
-  const adminDefaults = getAdminUserDefaults();
-
+function getStoredUserSettings(userId: number): Record<string, unknown> {
   const rows = db.prepare('SELECT key, value FROM settings WHERE user_id = ?').all(userId) as { key: string; value: string }[];
   const userSettings: Record<string, unknown> = {};
   for (const row of rows) {
@@ -132,8 +144,23 @@ export function getUserSettings(userId: number): Record<string, unknown> {
     }
   }
 
-  // Admin defaults fill in only for keys the user hasn't explicitly set
-  return { ...adminDefaults, ...userSettings };
+  return userSettings;
+}
+
+/** Admin defaults plus values explicitly stored for the user. Regional
+ * fallbacks are intentionally excluded so existing resource values can win
+ * unless an administrator or user deliberately configured a replacement.
+ */
+export function getConfiguredUserSettings(userId: number): Record<string, unknown> {
+  return { ...getAdminUserDefaults(), ...getStoredUserSettings(userId) };
+}
+
+export function getUserSettings(userId: number): Record<string, unknown> {
+  const configured = getConfiguredUserSettings(userId);
+
+  // China deployments receive a useful baseline. Global deployments keep the
+  // legacy response shape (admin defaults plus explicitly stored user values).
+  return { ...REGION_USER_DEFAULTS, ...configured };
 }
 
 function serializeValue(key: string, value: unknown): string {

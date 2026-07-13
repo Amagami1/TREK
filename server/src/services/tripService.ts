@@ -3,6 +3,7 @@ import { avatarUrl } from './avatarUrl';
 import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { db, isOwner } from '../db/database';
+import { INSTANCE_DEFAULTS } from '../config/instanceDefaults';
 import { Trip, User } from '../types';
 import { listDays, listAccommodations } from './dayService';
 import { listBudgetItems } from './budgetService';
@@ -10,6 +11,7 @@ import { listItems as listPackingItems } from './packingService';
 import { listReservations, loadEndpointsByTrip, resyncReservationDays } from './reservationService';
 import { listNotes as listCollabNotes } from './collabService';
 import { shiftOwnerEntriesForTripWindow } from './vacayService';
+import { getUserSettings } from './settingsService';
 
 export const MS_PER_DAY = 86400000;
 export const MAX_TRIP_DAYS = 365;
@@ -185,10 +187,15 @@ export function createTrip(userId: number, data: CreateTripData, maxDays?: numbe
     ? (Number(data.reminder_days) >= 0 && Number(data.reminder_days) <= 30 ? Number(data.reminder_days) : 3)
     : 3;
 
+  const configuredCurrency = getUserSettings(userId).default_currency;
+  const defaultCurrency = typeof configuredCurrency === 'string' && configuredCurrency.trim()
+    ? configuredCurrency.trim().toUpperCase()
+    : INSTANCE_DEFAULTS.defaultCurrency;
+
   const result = db.prepare(`
     INSERT INTO trips (user_id, title, description, start_date, end_date, currency, reminder_days)
     VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(userId, data.title, data.description || null, data.start_date || null, data.end_date || null, data.currency || 'EUR', rd);
+  `).run(userId, data.title, data.description || null, data.start_date || null, data.end_date || null, data.currency || defaultCurrency, rd);
 
   const tripId = result.lastInsertRowid;
   generateDays(tripId, data.start_date || null, data.end_date || null, maxDays, data.day_count);

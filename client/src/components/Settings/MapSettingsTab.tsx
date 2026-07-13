@@ -136,6 +136,11 @@ function styleForProvider(provider: Provider, style?: string | null): string {
   return normalizeStyleForProvider(provider, style)
 }
 
+function numberOr(value: number | string, fallback: number): number {
+  const parsed = Number.parseFloat(String(value))
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
 // Each GL provider has its own style slot, so toggling providers never clobbers the
 // other one's style. Leaflet/Mapbox use mapbox_style; MapLibre uses maplibre_style.
 function slotStyle(provider: Provider, s: { mapbox_style?: string; maplibre_style?: string }): string | undefined {
@@ -154,9 +159,9 @@ export default function MapSettingsTab(): React.ReactElement {
   const [mapboxStyle, setMapboxStyle] = useState<string>(styleForProvider(initialProvider, slotStyle(initialProvider, settings)))
   const [mapbox3d, setMapbox3d] = useState<boolean>(settings.mapbox_3d_enabled !== false)
   const [mapboxQuality, setMapboxQuality] = useState<boolean>(settings.mapbox_quality_mode === true)
-  const [defaultLat, setDefaultLat] = useState<number | string>(settings.default_lat || 48.8566)
-  const [defaultLng, setDefaultLng] = useState<number | string>(settings.default_lng || 2.3522)
-  const [defaultZoom, setDefaultZoom] = useState<number | string>(settings.default_zoom || 10)
+  const [defaultLat, setDefaultLat] = useState<number | string>(settings.default_lat ?? 48.8566)
+  const [defaultLng, setDefaultLng] = useState<number | string>(settings.default_lng ?? 2.3522)
+  const [defaultZoom, setDefaultZoom] = useState<number | string>(settings.default_zoom ?? 10)
 
   useEffect(() => {
     const nextProvider = normalizeProvider(settings.map_provider)
@@ -166,9 +171,9 @@ export default function MapSettingsTab(): React.ReactElement {
     setMapboxStyle(styleForProvider(nextProvider, slotStyle(nextProvider, settings)))
     setMapbox3d(settings.mapbox_3d_enabled !== false)
     setMapboxQuality(settings.mapbox_quality_mode === true)
-    setDefaultLat(settings.default_lat || 48.8566)
-    setDefaultLng(settings.default_lng || 2.3522)
-    setDefaultZoom(settings.default_zoom || 10)
+    setDefaultLat(settings.default_lat ?? 48.8566)
+    setDefaultLng(settings.default_lng ?? 2.3522)
+    setDefaultZoom(settings.default_zoom ?? 10)
   }, [settings])
 
   const handleMapClick = useCallback((mapInfo) => {
@@ -181,8 +186,8 @@ export default function MapSettingsTab(): React.ReactElement {
     trip_id: 1,
     name: 'Default map center',
     description: '',
-    lat: defaultLat as number,
-    lng: defaultLng as number,
+    lat: numberOr(defaultLat, settings.default_lat),
+    lng: numberOr(defaultLng, settings.default_lng),
     address: '',
     category_id: 0,
     price: null,
@@ -209,9 +214,9 @@ export default function MapSettingsTab(): React.ReactElement {
         ...stylePatch,
         mapbox_3d_enabled: mapbox3d,
         mapbox_quality_mode: mapboxQuality,
-        default_lat: parseFloat(String(defaultLat)),
-        default_lng: parseFloat(String(defaultLng)),
-        default_zoom: parseInt(String(defaultZoom)),
+        default_lat: numberOr(defaultLat, settings.default_lat),
+        default_lng: numberOr(defaultLng, settings.default_lng),
+        default_zoom: numberOr(defaultZoom, settings.default_zoom),
       })
       toast.success(t('settings.toast.mapSaved'))
     } catch (err: unknown) {
@@ -432,11 +437,11 @@ export default function MapSettingsTab(): React.ReactElement {
               provider={provider}
               token={mapboxToken}
               style={mapboxStyle}
-              lat={parseFloat(String(defaultLat)) || 48.8566}
-              lng={parseFloat(String(defaultLng)) || 2.3522}
+              lat={numberOr(defaultLat, settings.default_lat)}
+              lng={numberOr(defaultLng, settings.default_lng)}
               // Zoom in close so the style's character (3D buildings,
               // satellite texture, label density) is immediately visible.
-              zoom={Math.max(parseInt(String(defaultZoom)) || 10, 16)}
+              zoom={Math.max(numberOr(defaultZoom, settings.default_zoom), 16)}
               enable3d={provider === 'mapbox-gl' && mapbox3d && supports3d}
               quality={provider === 'mapbox-gl' && mapboxQuality}
               onClick={(ll) => { setDefaultLat(ll.lat); setDefaultLng(ll.lng) }}
@@ -452,8 +457,8 @@ export default function MapSettingsTab(): React.ReactElement {
               onMarkerClick: null,
               onMapClick: handleMapClick,
               onMapContextMenu: null,
-              center: [settings.default_lat, settings.default_lng],
-              zoom: defaultZoom,
+              center: [numberOr(defaultLat, settings.default_lat), numberOr(defaultLng, settings.default_lng)],
+              zoom: numberOr(defaultZoom, settings.default_zoom),
               tileUrl: mapTileUrl,
               fitKey: null,
               dayOrderMap: [],
