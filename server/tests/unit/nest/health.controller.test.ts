@@ -33,8 +33,8 @@ describe('HealthController (foundation smoke endpoints under /api/_nest)', () =>
 
   it('POST /echo wraps the validated body', () => {
     const svc = makeService();
-    expect(new HealthController(svc).echo({ name: 'Maurice' })).toEqual({
-      youSent: { name: 'Maurice' },
+    expect(new HealthController(svc).echo({ name: 'Alex' })).toEqual({
+      youSent: { name: 'Alex' },
     });
   });
 });

@@ -45,7 +45,6 @@ const ALLOWED_ASCII_ONLY_KEYS = new Set([
   'settings.oauth.modal.redirectUrisPlaceholder',
   'settings.webhookUrl.placeholder',
   'system_notice.pager.counter',
-  'system_notice.thank_you_support.cta_bmc',
 ]);
 
 const FALLBACK_MARKER_RE = /en-fallback|english fallback|untranslated/i;

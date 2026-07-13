@@ -1,6 +1,6 @@
 # trek-plugin-sdk
 
-The SDK for building [TREK](https://github.com/mauriceboe/TREK) plugins.
+The SDK for building [TREK](https://github.com/Amagami1/TREK) plugins.
 
 ## Scaffold a plugin
 
@@ -53,7 +53,7 @@ trek.notify('success', 'Saved')
 
 The kit applies the theme, mirrors the appearance flags (reduced-motion,
 no-transparency) and auto-reports your height. See the
-[Plugin Development wiki](https://github.com/mauriceboe/TREK/wiki/Plugin-Development)
+[Plugin Development wiki](https://github.com/Amagami1/TREK/wiki/Plugin-Development)
 for the full component + token reference.
 
 ## Write a plugin

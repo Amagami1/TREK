@@ -1,6 +1,6 @@
 
 image:
-  repository: mauriceboe/trek
+  repository: ghcr.io/amagami1/trek
   # tag: latest
   pullPolicy: IfNotPresent
 
