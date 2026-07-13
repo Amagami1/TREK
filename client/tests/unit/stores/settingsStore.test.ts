@@ -23,6 +23,7 @@ describe('settingsStore', () => {
       expect(state.settings.default_currency).toBe('EUR');
       expect(state.settings.language).toBe('de');
       expect(state.isLoaded).toBe(true);
+      expect(state.hasLoadedUserSettings).toBe(true);
     });
   });
 
@@ -214,6 +215,51 @@ describe('settingsStore', () => {
       ).rejects.toThrow();
 
       expect(useSettingsStore.getState().settings.default_zoom).toBe(15);
+    });
+  });
+
+  describe('instance defaults', () => {
+    const chinaConfig = {
+      regionProfile: 'cn' as const,
+      defaultLanguage: 'zh',
+      languagePriority: 'instance-first' as const,
+      timezone: 'Asia/Shanghai',
+      defaultCurrency: 'CNY',
+      temperatureUnit: 'celsius' as const,
+      distanceUnit: 'metric' as const,
+      timeFormat: '24h' as const,
+      mapCenter: { lat: 35.8617, lng: 104.1954, zoom: 4 },
+      dashboardFx: { from: 'CNY', to: 'USD' },
+    };
+
+    it('applies public China defaults before authenticated settings load', () => {
+      localStorage.clear();
+      useSettingsStore.setState({ hasLoadedUserSettings: false });
+
+      useSettingsStore.getState().applyInstanceDefaults(chinaConfig, 'en');
+
+      expect(useSettingsStore.getState().settings).toMatchObject({
+        language: 'zh',
+        default_currency: 'CNY',
+        temperature_unit: 'celsius',
+        time_format: '24h',
+        default_lat: 35.8617,
+        default_lng: 104.1954,
+        default_zoom: 4,
+        dashboard_fx_from: 'CNY',
+        dashboard_fx_to: 'USD',
+      });
+    });
+
+    it('does not overwrite settings after authenticated settings load', () => {
+      useSettingsStore.setState((state) => ({
+        settings: { ...state.settings, default_currency: 'JPY' },
+        hasLoadedUserSettings: true,
+      }));
+
+      useSettingsStore.getState().applyInstanceDefaults(chinaConfig, 'en');
+
+      expect(useSettingsStore.getState().settings.default_currency).toBe('JPY');
     });
   });
 });

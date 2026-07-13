@@ -29,8 +29,8 @@ import { ToastContainer } from './components/shared/Toast'
 import SaveToCollectionModal from './components/Collections/SaveToCollectionModal'
 import BackgroundTasksWidget from './components/BackgroundTasks/BackgroundTasksWidget'
 import BottomNav from './components/Layout/BottomNav'
-import { TranslationProvider, useTranslation } from './i18n'
-import { authApi } from './api/client'
+import { TranslationProvider, detectBrowserLanguage, useTranslation } from './i18n'
+import { authApi, configApi } from './api/client'
 import { usePermissionsStore, PermissionLevel } from './store/permissionsStore'
 import { useInAppNotificationListener } from './hooks/useInAppNotificationListener.ts'
 import { registerSyncTriggers, unregisterSyncTriggers } from './sync/syncTriggers'
@@ -111,11 +111,15 @@ function RootRedirect() {
 
 export default function App() {
   const { loadUser, isAuthenticated, demoMode, setDemoMode, setDevMode, setIsPrerelease, setAppVersion, setHasMapsKey, setServerTimezone, setAppRequireMfa, setTripRemindersEnabled, setPlacesPhotosEnabled, setPlacesAutocompleteEnabled, setPlacesDetailsEnabled } = useAuthStore()
-  const { loadSettings } = useSettingsStore()
+  const { loadSettings, applyInstanceDefaults } = useSettingsStore()
   const { loadAddons } = useAddonStore()
   const { loadPlugins } = usePluginStore()
 
   useEffect(() => {
+    configApi.getPublicConfig()
+      .then(config => applyInstanceDefaults(config, detectBrowserLanguage()))
+      .catch((err) => console.warn('Failed to fetch public instance config:', err))
+
     if (!location.pathname.startsWith('/shared/') && !location.pathname.startsWith('/public/') && !location.pathname.startsWith('/login')) {
       // If the persist snapshot already has an authenticated user, validate
       // silently so the PWA shell renders immediately without a spinner.

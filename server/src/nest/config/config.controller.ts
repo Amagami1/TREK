@@ -1,18 +1,17 @@
 import { Controller, Get } from '@nestjs/common';
 import type { PublicConfig } from '@trek/shared';
-import { DEFAULT_LANGUAGE } from '../../config';
+import { INSTANCE_DEFAULTS } from '../../config/instanceDefaults';
 
 /**
  * /api/config — public (unauthenticated) bootstrap config.
  *
- * Byte-identical to the legacy Express route (server/src/routes/publicConfig.ts):
- * no auth guard, returns the server's configured default language. Deliberately
- * has no service — it just surfaces a config constant, exactly like the original.
+ * No auth guard. The response contains only validated, non-sensitive bootstrap
+ * defaults and never provider credentials or other stored secrets.
  */
 @Controller('api/config')
 export class ConfigController {
   @Get()
   getConfig(): PublicConfig {
-    return { defaultLanguage: DEFAULT_LANGUAGE };
+    return INSTANCE_DEFAULTS;
   }
 }

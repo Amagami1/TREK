@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { buildApp } from './bootstrap';
+import { INSTANCE_DEFAULTS } from './config/instanceDefaults';
 
 // Create upload and data directories on startup
 const uploadsDir = path.join(__dirname, '../uploads');
@@ -29,7 +30,7 @@ const APP_VERSION: string = process.env.APP_VERSION || (require('../package.json
 const onListen = () => {
   const { logInfo: sLogInfo, logWarn: sLogWarn } = require('./services/auditLog');
   const LOG_LVL = (process.env.LOG_LEVEL || 'info').toLowerCase();
-  const tz = process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const tz = process.env.TZ || INSTANCE_DEFAULTS.timezone;
   const origins = process.env.ALLOWED_ORIGINS || '(same-origin)';
   const appUrl = getAppUrl();
   const resolvedAppUrl = getMcpSafeUrl();
@@ -41,6 +42,7 @@ const onListen = () => {
     `  Container Port: ${PORT}`,
     `  App URL:        ${appUrl}`,
     `  Environment:    ${process.env.NODE_ENV?.toLowerCase() || 'development'}`,
+    `  Region profile: ${INSTANCE_DEFAULTS.regionProfile}`,
     `  Timezone:       ${tz}`,
     `  Origins:        ${origins}`,
     `  Log level:      ${LOG_LVL}`,

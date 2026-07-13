@@ -40,7 +40,19 @@ npm run dev:demo:reset
 npm run dev:demo
 ```
 
-如需将 Demo 数据放在其他位置，可在运行前设置 `TREK_DEMO_DB_FILE`。路径相对仓库根目录解析，也可以使用绝对路径。`TREK_DEMO_LANGUAGE` 和 `TREK_DEMO_TZ` 可分别覆盖预览语言与时区；默认值为 `zh` 和 `Asia/Shanghai`。
+如需将 Demo 数据放在其他位置，可在运行前设置 `TREK_DEMO_DB_FILE`。路径相对仓库根目录解析，也可以使用绝对路径。`TREK_DEMO_REGION`、`TREK_DEMO_LANGUAGE` 和 `TREK_DEMO_TZ` 可分别覆盖预览区域、语言与时区；默认值为 `cn`、`zh` 和 `Asia/Shanghai`。
+
+## 中国实例默认配置
+
+部署时设置 `TREK_REGION=cn`，即可启用一组适合中国大陆自托管实例的默认值：简体中文优先、`Asia/Shanghai`、人民币、摄氏度、24 小时制，以及全国视角的地图中心。新建行程在用户和管理员都未另行设置时使用人民币。
+
+```bash
+TREK_REGION=cn
+```
+
+这些值均可通过环境变量逐项覆盖，包括 `DEFAULT_LANGUAGE_PRIORITY`、`DEFAULT_CURRENCY`、`DEFAULT_TEMPERATURE_UNIT`、`DEFAULT_DISTANCE_UNIT`、`DEFAULT_TIME_FORMAT`、`DEFAULT_MAP_LAT`、`DEFAULT_MAP_LNG`、`DEFAULT_MAP_ZOOM`、`DEFAULT_FX_FROM` 和 `DEFAULT_FX_TO`。无效值会在启动时告警并回退，不会导致实例使用越界坐标或非法货币代码。
+
+`/api/config` 只向未登录客户端提供这些非敏感默认值。地图或路线服务的真实 Key 不属于该接口，必须保存在未提交的环境配置或服务端加密存储中。
 
 ## 中国适配安全基线
 

@@ -15,8 +15,10 @@ import { tagsHandlers } from './tags';
 import { dayNotesHandlers } from './dayNotes';
 import { adminHandlers } from './admin';
 import { sharedHandlers } from './shared';
+import { configHandlers } from './config';
 
 export const defaultHandlers = [
+  ...configHandlers,
   ...authHandlers,
   ...settingsHandlers,
   ...addonHandlers,

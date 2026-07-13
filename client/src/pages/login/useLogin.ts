@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../store/authStore'
 import { useSettingsStore, hasStoredLanguage } from '../../store/settingsStore'
 import { useTranslation, detectBrowserLanguage } from '../../i18n'
+import { resolveInitialLanguage } from '../../i18n/initialLanguage'
 import { startAuthentication } from '@simplewebauthn/browser'
 import { authApi, configApi } from '../../api/client'
 import { getApiErrorMessage } from '../../types'
@@ -163,23 +164,25 @@ export function useLogin() {
       })
   }, [navigate, t, noRedirect])
 
-  // Language detection chain (runs once on mount, only if user has no saved preference):
-  // 1. localStorage → already in store initial state, skip
-  // 2. Browser/OS language (navigator.languages)
-  // 3. Server default (DEFAULT_LANGUAGE env var)
-  // 4. 'en' → hardcoded fallback already in store
+  // Language detection runs once for first-time visitors. The instance profile
+  // decides whether browser or instance language wins; automatic choices stay
+  // transient so an explicit language selection always takes precedence.
   useEffect(() => {
     if (hasStoredLanguage()) return
 
-    const detected = detectBrowserLanguage()
-    if (detected) {
-      setLanguageTransient(detected)
-      return
-    }
-
+    const browserLanguage = detectBrowserLanguage()
     configApi.getPublicConfig()
-      .then(({ defaultLanguage }) => { if (defaultLanguage) setLanguageTransient(defaultLanguage) })
-      .catch((err) => console.warn('Failed to fetch default language config:', err))
+      .then(({ defaultLanguage, languagePriority }) => {
+        setLanguageTransient(resolveInitialLanguage({
+          browserLanguage,
+          instanceLanguage: defaultLanguage,
+          priority: languagePriority,
+        }))
+      })
+      .catch((err) => {
+        if (browserLanguage) setLanguageTransient(browserLanguage)
+        console.warn('Failed to fetch default language config:', err)
+      })
   }, [setLanguageTransient])
 
   useEffect(() => {

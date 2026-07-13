@@ -24,6 +24,7 @@ const childEnv = {
   ...process.env,
   DEMO_MODE: "true",
   TREK_DB_FILE: dbFile,
+  TREK_REGION: process.env.TREK_DEMO_REGION || "cn",
   DEFAULT_LANGUAGE: process.env.TREK_DEMO_LANGUAGE || "zh",
   TZ: process.env.TREK_DEMO_TZ || "Asia/Shanghai",
   COOKIE_SECURE: process.env.COOKIE_SECURE || "false",
@@ -32,7 +33,7 @@ const childEnv = {
 console.log("[demo] Starting TREK with an isolated demo database.");
 console.log(`[demo] Database: ${dbFile}`);
 console.log(
-  `[demo] Language: ${childEnv.DEFAULT_LANGUAGE}; timezone: ${childEnv.TZ}`,
+  `[demo] Region: ${childEnv.TREK_REGION}; language: ${childEnv.DEFAULT_LANGUAGE}; timezone: ${childEnv.TZ}`,
 );
 
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";

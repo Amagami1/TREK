@@ -2,7 +2,7 @@ import { db, canAccessTrip } from '../db/database';
 import crypto from 'crypto';
 import { loadTagsByPlaceIds } from './queryHelpers';
 import { serveFilePath } from './placePhotoCache';
-import { getUserSettings } from './settingsService';
+import { getConfiguredUserSettings } from './settingsService';
 
 const PLACE_PHOTO_PROXY_PREFIX = '/api/maps/place-photo/';
 
@@ -225,11 +225,12 @@ export function getSharedTripData(token: string): Record<string, any> | null {
   // instance default already merged in by getUserSettings) is embedded in the
   // payload and used by the client to convert every expense — otherwise guests
   // fall back to the trip's base currency and see the wrong totals (#1361).
-  // getUserSettings merges admin defaults under the user's own settings, so this
-  // honours per-user → admin-default; we then fall back to trip currency → EUR.
+  // Configured settings merge admin defaults under the user's own settings. The
+  // regional fallback is deliberately excluded so an existing trip currency is
+  // preserved unless a user or administrator explicitly selected another one.
   let baseCurrency = (trip as { currency?: string }).currency || 'EUR';
   if (shareRow.created_by != null) {
-    const ownerDefault = getUserSettings(shareRow.created_by)['default_currency'];
+    const ownerDefault = getConfiguredUserSettings(shareRow.created_by)['default_currency'];
     if (typeof ownerDefault === 'string' && ownerDefault.trim()) {
       baseCurrency = ownerDefault.trim();
     }

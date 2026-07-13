@@ -1,8 +1,12 @@
-import { SUPPORTED_LANGUAGE_CODES as SUPPORTED_LANG_CODES } from '@trek/shared';
-
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+
+import { INSTANCE_DEFAULTS } from './config/instanceDefaults';
+
+// Use the selected regional profile's timezone when the deployment did not set
+// TZ explicitly. Node observes process.env.TZ for subsequent date formatting.
+if (!process.env.TZ) process.env.TZ = INSTANCE_DEFAULTS.timezone;
 
 const dataDir = path.resolve(__dirname, '../data');
 const jwtSecretFile = path.join(dataDir, '.jwt_secret');
@@ -107,15 +111,8 @@ export function updateJwtSecret(newSecret: string): void {
   JWT_SECRET = newSecret;
 }
 
-// DEFAULT_LANGUAGE sets the language shown on the login page before the user
-// selects one. Only applies when the user has no saved language preference.
-const rawDefaultLang = process.env.DEFAULT_LANGUAGE?.toLowerCase() || 'en';
-if (!SUPPORTED_LANG_CODES.includes(rawDefaultLang)) {
-  console.warn(
-    `DEFAULT_LANGUAGE="${rawDefaultLang}" is not supported. Falling back to "en". Supported: ${SUPPORTED_LANG_CODES.join(', ')}`,
-  );
-}
-export const DEFAULT_LANGUAGE = SUPPORTED_LANG_CODES.includes(rawDefaultLang) ? rawDefaultLang : 'en';
+// Backward-compatible export for call sites that only need the language.
+export const DEFAULT_LANGUAGE = INSTANCE_DEFAULTS.defaultLanguage;
 
 // SESSION_DURATION controls how long a TREK session (the `trek_session` JWT
 // cookie) stays valid before re-login is required. Accepts ms-style strings:
