@@ -1,21 +1,26 @@
-import { describe, expect, it } from 'vitest';
-import { wgs84ToGcj02 } from '@trek/shared';
+import { AmapMapProvider } from '../../../src/nest/maps/providers/amap-map.provider';
 import { GlobalMapProvider } from '../../../src/nest/maps/providers/global-map.provider';
-import {
-  configuredMapProviderId,
-  MapProviderRegistry,
-} from '../../../src/nest/maps/providers/map-provider.registry';
 import {
   normalizeProviderPlace,
   toInternalCoordinates,
   toProviderCoordinates,
 } from '../../../src/nest/maps/providers/map-provider';
+import { configuredMapProviderId, MapProviderRegistry } from '../../../src/nest/maps/providers/map-provider.registry';
+import { wgs84ToGcj02 } from '@trek/shared';
+
+import { describe, expect, it } from 'vitest';
 
 describe('MapProviderRegistry', () => {
   it('defaults to the existing global provider', () => {
     const registry = new MapProviderRegistry(new GlobalMapProvider());
     expect(registry.ids()).toEqual(['global']);
     expect(registry.resolve('global').id).toBe('global');
+  });
+
+  it('registers the AMap adapter when Nest supplies it', () => {
+    const registry = new MapProviderRegistry(new GlobalMapProvider(), new AmapMapProvider());
+    expect(registry.ids()).toEqual(['global', 'amap']);
+    expect(registry.resolve('amap')).toBeInstanceOf(AmapMapProvider);
   });
 
   it('normalizes configured provider names', () => {
