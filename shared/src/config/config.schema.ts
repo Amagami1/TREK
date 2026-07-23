@@ -8,6 +8,8 @@ import { z } from 'zod';
  */
 export const regionProfileSchema = z.enum(['global', 'cn']);
 export const languagePrioritySchema = z.enum(['browser-first', 'instance-first']);
+export const mapRendererSchema = z.enum(['leaflet', 'amap']);
+export const amapDisplayStatusSchema = z.enum(['disabled', 'ready', 'missing-key', 'missing-security-code']);
 
 export const publicConfigSchema = z.object({
   regionProfile: regionProfileSchema,
@@ -23,6 +25,14 @@ export const publicConfigSchema = z.object({
     lng: z.number().min(-180).max(180),
     zoom: z.number().min(0).max(22),
   }),
+  mapDisplay: z.object({
+    renderer: mapRendererSchema,
+    amap: z.object({
+      status: amapDisplayStatusSchema,
+      jsApiKey: z.string().min(1).nullable(),
+      serviceHost: z.string().startsWith('/').nullable(),
+    }),
+  }),
   dashboardFx: z.object({
     from: z.string().regex(/^[A-Z]{3}$/),
     to: z.string().regex(/^[A-Z]{3}$/),
@@ -30,4 +40,6 @@ export const publicConfigSchema = z.object({
 });
 export type RegionProfile = z.infer<typeof regionProfileSchema>;
 export type LanguagePriority = z.infer<typeof languagePrioritySchema>;
+export type MapRenderer = z.infer<typeof mapRendererSchema>;
+export type AmapDisplayStatus = z.infer<typeof amapDisplayStatusSchema>;
 export type PublicConfig = z.infer<typeof publicConfigSchema>;

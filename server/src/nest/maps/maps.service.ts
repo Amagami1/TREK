@@ -1,3 +1,9 @@
+import { getPlacePhoto, resolveGoogleMapsUrl, searchOverpassPois } from '../../services/mapsService';
+import { serveFilePath } from '../../services/placePhotoCache';
+import { DatabaseService } from '../database/database.service';
+import { AmapSecurityProxyService, type AmapProxyResponse } from './amap-security-proxy.service';
+import { GlobalMapProvider } from './providers/global-map.provider';
+import { MapProviderRegistry } from './providers/map-provider.registry';
 import { Injectable } from '@nestjs/common';
 import type {
   MapsSearchResult,
@@ -7,11 +13,6 @@ import type {
   MapsReverseResult,
   MapsResolveUrlResult,
 } from '@trek/shared';
-import { DatabaseService } from '../database/database.service';
-import { getPlacePhoto, resolveGoogleMapsUrl, searchOverpassPois } from '../../services/mapsService';
-import { serveFilePath } from '../../services/placePhotoCache';
-import { GlobalMapProvider } from './providers/global-map.provider';
-import { MapProviderRegistry } from './providers/map-provider.registry';
 
 type LocationBias = { low: { lat: number; lng: number }; high: { lat: number; lng: number } };
 
@@ -32,15 +33,13 @@ export class MapsService {
   constructor(
     private readonly database: DatabaseService,
     providerRegistry?: MapProviderRegistry,
+    private readonly amapSecurityProxy: AmapSecurityProxyService = new AmapSecurityProxyService(),
   ) {
     this.providerRegistry = providerRegistry ?? new MapProviderRegistry(new GlobalMapProvider());
   }
 
   private isSettingDisabled(key: string): boolean {
-    const row = this.database.get<{ value: string }>(
-      'SELECT value FROM app_settings WHERE key = ?',
-      key,
-    );
+    const row = this.database.get<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key);
     return row?.value === 'false';
   }
 
@@ -56,11 +55,21 @@ export class MapsService {
     return this.isSettingDisabled('places_photos_enabled');
   }
 
-  search(userId: number, query: string, lang?: string, locationBias?: { lat: number; lng: number; radius?: number }): Promise<MapsSearchResult> {
+  search(
+    userId: number,
+    query: string,
+    lang?: string,
+    locationBias?: { lat: number; lng: number; radius?: number },
+  ): Promise<MapsSearchResult> {
     return this.providerRegistry.configured().search({ userId, query, language: lang, locationBias });
   }
 
-  autocomplete(userId: number, input: string, lang?: string, locationBias?: LocationBias): Promise<MapsAutocompleteResult> {
+  autocomplete(
+    userId: number,
+    input: string,
+    lang?: string,
+    locationBias?: LocationBias,
+  ): Promise<MapsAutocompleteResult> {
     return this.providerRegistry.configured().autocomplete({ userId, input, language: lang, locationBias });
   }
 
@@ -68,7 +77,12 @@ export class MapsService {
     return this.providerRegistry.configured().details({ userId, placeId, language: lang });
   }
 
-  detailsExpanded(userId: number, placeId: string, lang: string | undefined, refresh: boolean): Promise<MapsPlaceDetailsResult> {
+  detailsExpanded(
+    userId: number,
+    placeId: string,
+    lang: string | undefined,
+    refresh: boolean,
+  ): Promise<MapsPlaceDetailsResult> {
     return this.providerRegistry.configured().details({ userId, placeId, language: lang, expanded: true, refresh });
   }
 
@@ -89,6 +103,10 @@ export class MapsService {
 
   resolveUrl(url: string): Promise<MapsResolveUrlResult> {
     return resolveGoogleMapsUrl(url) as Promise<MapsResolveUrlResult>;
+  }
+
+  proxyAmapJsApi(path: string, originalUrl: string): Promise<AmapProxyResponse> {
+    return this.amapSecurityProxy.request(path, originalUrl);
   }
 
   // OSM-only POI search by category within a viewport bbox (never calls Google).
