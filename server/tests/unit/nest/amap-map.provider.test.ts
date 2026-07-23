@@ -20,8 +20,8 @@ function successful(body: Record<string, unknown>): Response {
   });
 }
 
-function requestedUrl(fetchMock: ReturnType<typeof vi.fn>): URL {
-  return new URL(String(fetchMock.mock.calls[0][0]));
+function requestedUrl(fetchMock: ReturnType<typeof vi.fn>, index = 0): URL {
+  return new URL(String(fetchMock.mock.calls[index][0]));
 }
 
 describe('AmapMapProvider', () => {
@@ -117,6 +117,59 @@ describe('AmapMapProvider', () => {
     expect(url.searchParams.get('radius')).toBe('50000');
   });
 
+  it('falls back to POI v3 for free keys without v5 privileges', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: '0',
+          info: 'INSUFFICIENT_PRIVILEGES',
+          infocode: '10012',
+        }),
+      )
+      .mockResolvedValueOnce(
+        successful({
+          pois: [
+            {
+              id: 'B000A8UIN8',
+              name: '故宫博物院',
+              location: '116.397029,39.917839',
+              pname: '北京市',
+              cityname: '北京市',
+              adname: '东城区',
+              address: '景山前街4号',
+              tel: '4009501925',
+              type: '风景名胜;风景名胜;世界遗产',
+              typecode: '110201',
+              biz_ext: {
+                rating: '4.9',
+                opentime2: '周二至周日 08:30-17:00',
+              },
+            },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await provider.search({
+      userId: 1,
+      query: '故宫',
+      language: 'zh',
+    });
+
+    expect(requestedUrl(fetchMock, 0).pathname).toBe('/v5/place/text');
+    const fallbackUrl = requestedUrl(fetchMock, 1);
+    expect(fallbackUrl.pathname).toBe('/v3/place/text');
+    expect(fallbackUrl.searchParams.get('extensions')).toBe('all');
+    expect(fallbackUrl.searchParams.get('offset')).toBe('20');
+    expect(result.places[0]).toMatchObject({
+      provider_place_id: 'amap:B000A8UIN8',
+      name: '故宫博物院',
+      rating: 4.9,
+      phone: '4009501925',
+    });
+  });
+
   it('returns five POI input tips with provider-scoped place IDs', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       successful({
@@ -200,6 +253,61 @@ describe('AmapMapProvider', () => {
       summary: '综合博物馆',
       photos: [{ title: '正门', url: 'https://example.com/photo.jpg' }],
       source: 'amap',
+    });
+  });
+
+  it('falls back to POI v3 details and maps legacy opening hours', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: '0',
+          info: 'INSUFFICIENT_PRIVILEGES',
+          infocode: '10012',
+        }),
+      )
+      .mockResolvedValueOnce(
+        successful({
+          pois: [
+            {
+              id: 'B000A8UIN8',
+              name: '故宫博物院',
+              location: '116.397029,39.917839',
+              pname: '北京市',
+              cityname: '北京市',
+              adname: '东城区',
+              address: '景山前街4号',
+              tel: '4009501925',
+              biz_ext: {
+                rating: '4.9',
+                opentime2: '周二至周日 08:30-17:00',
+              },
+              photos: [{ title: '春季', url: 'https://example.com/palace.jpg' }],
+            },
+          ],
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await provider.details({
+      userId: 1,
+      placeId: 'amap:B000A8UIN8',
+      language: 'zh',
+      expanded: true,
+    });
+
+    expect(requestedUrl(fetchMock, 0).pathname).toBe('/v5/place/detail');
+    const fallbackUrl = requestedUrl(fetchMock, 1);
+    expect(fallbackUrl.pathname).toBe('/v3/place/detail');
+    expect(fallbackUrl.searchParams.get('id')).toBe('B000A8UIN8');
+    expect(fallbackUrl.searchParams.get('extensions')).toBe('all');
+    expect(result.place).toMatchObject({
+      provider_place_id: 'amap:B000A8UIN8',
+      name: '故宫博物院',
+      rating: 4.9,
+      phone: '4009501925',
+      opening_hours: ['周二至周日 08:30-17:00'],
+      photos: [{ title: '春季', url: 'https://example.com/palace.jpg' }],
     });
   });
 
