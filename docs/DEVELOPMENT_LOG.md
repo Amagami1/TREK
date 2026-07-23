@@ -2,6 +2,65 @@
 
 此文件记录个人化改造的决策与验证，不替代上游版本发布日志。新记录按时间倒序追加，并与对应代码放在同一次提交中。
 
+## 2026-07-23 — v3.3.0 高德 JS API 底图
+
+目标：
+
+- 接入高德 JS API 2.0 底图，并保持 TREK 的 WGS-84 数据模型不变。
+- 将 JS API 安全密钥留在服务端，不在公开配置、浏览器代码、日志或提交中暴露。
+- 凭据不完整时保留可用的 Leaflet 回退，并让配置状态可见。
+
+已改动：
+
+- 已发布草稿 PR #8，分支为 `agent/v3.3.0`，基线为 PR #7。
+- 新增高德 JS API Loader、地图渲染器及自动选择逻辑。
+- 支持行程地点、POI、路线与导入路线几何、视口回调、单击、右键和移动端长按选点。
+- 所有进入高德画布的 WGS-84 坐标转换为 GCJ-02，所有地图交互坐标转换回 WGS-84。
+- 新增同源 `_AMapService` 安全代理：仅允许高德 v3/v4/v5 服务路径，固定官方上游，覆盖调用方 `jscode`，并设置超时及无敏感信息错误。
+- 公共实例配置新增底图渲染器、配置状态、浏览器 Key 和同源代理地址；安全密钥不进入响应。
+- 地图设置新增高德 Provider、配置状态和预览；缺少 JS API Key 或安全密钥时自动使用 Leaflet。
+- 高德渲染器和官方 Loader 作为独立前端块按需加载，不增加默认 Leaflet 首屏负担。
+- 修复公共实例配置晚于已登录用户设置返回时底图能力配置丢失的竞态。
+- 修复完整 Nest 启动时安全代理构造参数缺少运行时注入类型的问题。
+- 新增 `@amap/amap-jsapi-loader` 与类型定义，根包、三端工作区和 Helm Chart 升级到 `3.3.0`。
+- 本地 `server/.env` 保留现有 Web 服务 Key，并新增未填写的 JS API Key/安全密钥槽位；该文件继续由 Git 忽略。
+
+验证：
+
+- 三端 TypeScript 类型检查通过。
+- 高德 Loader、坐标、地图、自动选择、实例配置、安全代理和 Controller 定向回归通过：共享层 3/3、客户端 31/31、服务端 70/70。
+- `/api/config` 端到端测试确认不返回安全密钥。
+- 完整生产构建通过，高德底图生成独立按需加载块。
+- 中国区基线通过：服务端 89/89、客户端离线数据库 21/21，中文键一致性与中文审计通过。
+- 项目归属检查通过。
+- 真实高德 Web 服务冒烟通过：关键词搜索 20 条、自动补全 5 条、POI 详情评分 4.9、逆地理编码成功。
+- 变更文件格式检查与定向 ESLint 通过。
+
+实际执行：
+
+```bash
+npm run typecheck --workspace=shared
+npm run typecheck --workspace=client
+npm run typecheck --workspace=server
+npm run test --workspace=shared -- src/config/config.schema.spec.ts
+npm run test --workspace=client -- src/components/Map/amapCoordinates.test.ts src/components/Map/amapLoader.test.ts src/components/Map/MapViewAmap.test.tsx src/components/Map/MapViewAuto.test.tsx tests/unit/stores/settingsStore.test.ts
+npm run test --workspace=server -- tests/e2e/config.e2e.test.ts tests/unit/config/instanceDefaults.test.ts tests/unit/nest/amap-security-proxy.service.test.ts tests/unit/nest/maps.controller.test.ts tests/unit/nest/maps.service.test.ts
+npm run verify:cn-baseline
+npm run check:identity
+npm run verify:amap-live
+npm run build
+```
+
+待验收：
+
+- 当前只有 Web 服务 Key；需在高德控制台另建 JS API Key与安全密钥，并配置实际域名白名单。
+- 使用真实浏览器验证中国大陆底图加载、标记、路线、选点和坐标无偏移后，才能把路线图阶段 5 标为完全完成。
+
+下一步：
+
+- 优先完成真实 JS API 凭据验收；随后接入国内驾车、步行、骑行与公交路线规划。
+- 补齐高德底图上的预订/交通叠层和移动端定位体验。
+
 ## 2026-07-23 — v3.2.2 高德真实验收与免费 Key 兼容
 
 目标：

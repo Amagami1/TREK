@@ -21,6 +21,9 @@ const settings: TranslationStrings = {
   'settings.mapLeafletSubtitle': 'Klassisk 2D, valfria rasterplattor',
   'settings.mapMapboxSubtitle': 'Vektorplattor, 3D-byggnader och terräng',
   'settings.mapMapLibreSubtitle': 'OpenFreeMap-vektorplattor, ingen token',
+  'settings.mapAmapSubtitle': 'Mainland China basemap with automatic coordinate conversion',
+  'settings.mapAmapConfigHint': 'Instance setup required: AMAP_JS_API_KEY and AMAP_JS_API_SECURITY_CODE',
+  'settings.mapAmapLoadError': 'AMap failed to load. Check the JS API key, domain allowlist and security-code proxy.',
   'settings.mapOpenFreeMapStylePlaceholder': 'Välj en OpenFreeMap-stil',
   'settings.mapOpenFreeMapStyleHint':
     'Förinställning eller OpenFreeMap-stil-URL. OpenFreeMap-stilar fungerar utan token.',

@@ -65,7 +65,7 @@ AMAP_WEB_SERVICE_KEY=<高德 Web 服务 API Key>
 
 Provider 如果原生使用 GCJ-02，只能在其 HTTP 请求和响应边界转换坐标：发出请求前由 WGS-84 转为 GCJ-02，返回地点后再转回 WGS-84。不得把 Provider 原始坐标直接写入行程或地点数据，否则切换底图、跨境旅行或更换 Provider 时会产生位置偏移。
 
-这里必须使用高德控制台创建的“Web 服务 API”类型 Key。JS API Key 不能调用这些服务，传错类型时高德会返回 `USERKEY_PLAT_NOMATCH`，TREK 将其作为 Provider 配置错误返回。后续高德底图会使用单独的 JS API Key 和安全密钥。
+这里必须使用高德控制台创建的“Web 服务 API”类型 Key。JS API Key 不能调用这些服务，传错类型时高德会返回 `USERKEY_PLAT_NOMATCH`，TREK 将其作为 Provider 配置错误返回。
 
 部分免费 Web 服务 Key 可以调用 POI v3，但没有 POI 2.0 v5 权限。TREK 会优先请求 v5；收到 `10012 / INSUFFICIENT_PRIVILEGES` 时，搜索、周边搜索和详情自动降级到 v3，并兼容 v3 的电话、评分、营业时间和图片字段。
 
@@ -76,6 +76,22 @@ npm run verify:amap-live
 ```
 
 该命令会构建共享包和服务端，然后通过实际 Provider 验证关键词搜索、自动补全、地点详情和逆地理编码。它会消耗少量高德 API 配额，只应在明确需要真实服务验收时运行。
+
+## 高德 JS API 底图
+
+高德底图使用独立的“Web 端（JS API）”Key 和安全密钥，不能复用 `AMAP_WEB_SERVICE_KEY`：
+
+```dotenv
+TREK_MAP_RENDERER=amap
+AMAP_JS_API_KEY=<高德 JS API Key>
+AMAP_JS_API_SECURITY_CODE=<高德 JS API 安全密钥>
+```
+
+`AMAP_JS_API_KEY` 是受域名白名单约束的浏览器公开 Key，会通过 `/api/config` 下发；`AMAP_JS_API_SECURITY_CODE` 永远不下发。浏览器把高德服务请求发到 TREK 同源地址 `/api/maps/amap-service/_AMapService`，服务端代理检查固定路径、移除调用方传入的 `jscode`，再附加安全密钥并转发到高德官方域名。
+
+如果两项凭据中任意一项缺失，实例配置会报告具体缺失状态，地图自动回退 Leaflet。补齐两项后，用户可在地图设置里选择“高德地图 · AMap”。
+
+高德画布使用 GCJ-02，但组件输入、点击输出、视口范围和 TREK 数据库仍统一使用 WGS-84。地点标记、路线与 POI 进入画布前转换为 GCJ-02；单击、右键、移动端长按和视口范围离开画布时转换回 WGS-84。
 
 ## 中国适配安全基线
 
@@ -109,7 +125,10 @@ server/.env
 ```dotenv
 TREK_REGION=cn
 TREK_MAPS_PROVIDER=amap
+TREK_MAP_RENDERER=amap
 AMAP_WEB_SERVICE_KEY=<你的 Web 服务 API Key>
+AMAP_JS_API_KEY=<你的 JS API Key>
+AMAP_JS_API_SECURITY_CODE=<你的 JS API 安全密钥>
 TZ=Asia/Shanghai
 COOKIE_SECURE=false
 ```

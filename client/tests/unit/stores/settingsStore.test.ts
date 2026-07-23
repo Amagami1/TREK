@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { server } from '../../helpers/msw/server';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { useSettingsStore } from '../../../src/store/settingsStore';
-import { resetAllStores } from '../../helpers/store';
 import { buildSettings } from '../../helpers/factories';
+import { server } from '../../helpers/msw/server';
+import { resetAllStores } from '../../helpers/store';
 
 beforeEach(() => {
   resetAllStores();
@@ -13,9 +13,7 @@ describe('settingsStore', () => {
   describe('FE-SETTINGS-001: loadSettings()', () => {
     it('fetches settings and updates store', async () => {
       const settings = buildSettings({ default_currency: 'EUR', language: 'de' });
-      server.use(
-        http.get('/api/settings', () => HttpResponse.json({ settings }))
-      );
+      server.use(http.get('/api/settings', () => HttpResponse.json({ settings })));
 
       await useSettingsStore.getState().loadSettings();
       const state = useSettingsStore.getState();
@@ -43,16 +41,10 @@ describe('settingsStore', () => {
 
   describe('FE-SETTINGS-003: updateSetting() reverts on API failure', () => {
     it('throws when API fails', async () => {
-      server.use(
-        http.put('/api/settings', () =>
-          HttpResponse.json({ error: 'Server error' }, { status: 500 })
-        )
-      );
+      server.use(http.put('/api/settings', () => HttpResponse.json({ error: 'Server error' }, { status: 500 })));
 
       // The store optimistically sets, then throws — the revert is a throw
-      await expect(
-        useSettingsStore.getState().updateSetting('default_currency', 'GBP')
-      ).rejects.toThrow();
+      await expect(useSettingsStore.getState().updateSetting('default_currency', 'GBP')).rejects.toThrow();
     });
   });
 
@@ -68,11 +60,7 @@ describe('settingsStore', () => {
 
   describe('FE-SETTINGS-005: loadSettings failure', () => {
     it('sets isLoaded: true even on API failure (graceful)', async () => {
-      server.use(
-        http.get('/api/settings', () =>
-          HttpResponse.json({ error: 'Server error' }, { status: 500 })
-        )
-      );
+      server.use(http.get('/api/settings', () => HttpResponse.json({ error: 'Server error' }, { status: 500 })));
 
       await useSettingsStore.getState().loadSettings();
       const state = useSettingsStore.getState();
@@ -125,15 +113,9 @@ describe('settingsStore', () => {
 
   describe('FE-STORE-SETTINGS-010: updateSettings API failure throws', () => {
     it('throws when bulk API returns 500', async () => {
-      server.use(
-        http.post('/api/settings/bulk', () =>
-          HttpResponse.json({ error: 'Server error' }, { status: 500 })
-        )
-      );
+      server.use(http.post('/api/settings/bulk', () => HttpResponse.json({ error: 'Server error' }, { status: 500 })));
 
-      await expect(
-        useSettingsStore.getState().updateSettings({ dark_mode: true })
-      ).rejects.toThrow();
+      await expect(useSettingsStore.getState().updateSettings({ dark_mode: true })).rejects.toThrow();
     });
   });
 
@@ -149,11 +131,7 @@ describe('settingsStore', () => {
 
   describe('FE-STORE-SETTINGS-012: loadSettings merges server values with defaults', () => {
     it('preserves default keys not returned by server', async () => {
-      server.use(
-        http.get('/api/settings', () =>
-          HttpResponse.json({ settings: { dark_mode: true } })
-        )
-      );
+      server.use(http.get('/api/settings', () => HttpResponse.json({ settings: { dark_mode: true } })));
 
       await useSettingsStore.getState().loadSettings();
 
@@ -204,15 +182,9 @@ describe('settingsStore', () => {
 
   describe('FE-STORE-SETTINGS-014: updateSetting API failure leaves optimistic state', () => {
     it('throws on API failure but keeps the optimistic state', async () => {
-      server.use(
-        http.put('/api/settings', () =>
-          HttpResponse.json({ error: 'Server error' }, { status: 500 })
-        )
-      );
+      server.use(http.put('/api/settings', () => HttpResponse.json({ error: 'Server error' }, { status: 500 })));
 
-      await expect(
-        useSettingsStore.getState().updateSetting('default_zoom', 15)
-      ).rejects.toThrow();
+      await expect(useSettingsStore.getState().updateSetting('default_zoom', 15)).rejects.toThrow();
 
       expect(useSettingsStore.getState().settings.default_zoom).toBe(15);
     });
@@ -229,6 +201,14 @@ describe('settingsStore', () => {
       distanceUnit: 'metric' as const,
       timeFormat: '24h' as const,
       mapCenter: { lat: 35.8617, lng: 104.1954, zoom: 4 },
+      mapDisplay: {
+        renderer: 'amap' as const,
+        amap: {
+          status: 'ready' as const,
+          jsApiKey: 'public-browser-key',
+          serviceHost: '/api/maps/amap-service/_AMapService',
+        },
+      },
       dashboardFx: { from: 'CNY', to: 'USD' },
     };
 
@@ -246,9 +226,11 @@ describe('settingsStore', () => {
         default_lat: 35.8617,
         default_lng: 104.1954,
         default_zoom: 4,
+        map_provider: 'amap',
         dashboard_fx_from: 'CNY',
         dashboard_fx_to: 'USD',
       });
+      expect(useSettingsStore.getState().instanceConfig).toEqual(chinaConfig);
     });
 
     it('does not overwrite settings after authenticated settings load', () => {
@@ -260,6 +242,7 @@ describe('settingsStore', () => {
       useSettingsStore.getState().applyInstanceDefaults(chinaConfig, 'en');
 
       expect(useSettingsStore.getState().settings.default_currency).toBe('JPY');
+      expect(useSettingsStore.getState().instanceConfig).toEqual(chinaConfig);
     });
   });
 });
