@@ -1,7 +1,7 @@
 {
   "name": "@trek/root",
   "private": true,
-  "version": "3.2.1",
+  "version": "3.2.2",
   "author": "Amagami1",
   "repository": {
     "type": "git",
@@ -26,6 +26,7 @@
     "build": "npm run build --workspace=shared && npm run build --workspace=server && npm run build --workspace=client",
     "test": "npm run test --workspace=shared && npm run test --workspace=server && npm run test --workspace=client",
     "verify:cn-baseline": "npm run i18n:parity:strict --workspace=shared && npm run i18n:zh-audit --workspace=shared && npm run test --workspace=server -- tests/integration/auth.test.ts tests/integration/security.test.ts tests/websocket/connection.test.ts && npm run test --workspace=client -- tests/unit/db/offlineDb.test.ts",
+    "verify:amap-live": "npm run build --workspace=shared && npm run build --workspace=server && node scripts/verify-amap-live.mjs",
     "check:identity": "node scripts/check-project-identity.mjs",
     "test:cov": "npm run test:coverage --workspace=server && npm run test:coverage --workspace=client",
     "test:e2e": "npm run test:e2e --workspace=server",

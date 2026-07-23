@@ -58,6 +58,13 @@ interface AmapBusiness {
   tag?: unknown;
 }
 
+interface AmapLegacyBusiness {
+  rating?: unknown;
+  cost?: unknown;
+  opentime2?: unknown;
+  open_time?: unknown;
+}
+
 interface AmapPhoto {
   title?: unknown;
   url?: unknown;
@@ -73,7 +80,9 @@ interface AmapPoi {
   cityname?: unknown;
   adname?: unknown;
   address?: unknown;
+  tel?: unknown;
   business?: AmapBusiness;
+  biz_ext?: AmapLegacyBusiness;
   photos?: AmapPhoto[];
 }
 
@@ -151,8 +160,12 @@ function amapErrorStatus(infocode: string): number {
   return 502;
 }
 
-function amapError(message: string, status: number): Error & { status: number } {
-  return Object.assign(new Error(message), { status });
+function amapError(message: string, status: number, infocode?: string): Error & { status: number; infocode?: string } {
+  return Object.assign(new Error(message), { status, infocode });
+}
+
+function isInsufficientPrivileges(error: unknown): boolean {
+  return (error as { infocode?: string } | null)?.infocode === '10012';
 }
 
 function rawAmapPlaceId(placeId: string): string {
@@ -227,10 +240,26 @@ export class AmapMapProvider implements MapProvider {
     const infocode = asText(data.infocode);
     if (status !== '1' || (infocode && infocode !== '10000')) {
       const info = asText(data.info) || 'unknown error';
-      throw amapError(`AMap Web Service API error ${infocode || 'unknown'}: ${info}`, amapErrorStatus(infocode));
+      throw amapError(
+        `AMap Web Service API error ${infocode || 'unknown'}: ${info}`,
+        amapErrorStatus(infocode),
+        infocode,
+      );
     }
 
     return data;
+  }
+
+  private async requestPoiWithLegacyFallback<T extends AmapEnvelope>(
+    primary: { pathname: string; parameters: Record<string, string> },
+    legacy: { pathname: string; parameters: Record<string, string> },
+  ): Promise<T> {
+    try {
+      return await this.request<T>(primary.pathname, primary.parameters);
+    } catch (error) {
+      if (!isInsufficientPrivileges(error)) throw error;
+      return this.request<T>(legacy.pathname, legacy.parameters);
+    }
   }
 
   private mapPoi(poi: AmapPoi, details = false): AmapPlace {
@@ -239,7 +268,9 @@ export class AmapMapProvider implements MapProvider {
     const id = prefixedAmapPlaceId(poi.id);
     const type = asText(poi.type);
     const business = poi.business ?? {};
-    const openingHours = asText(business.opentime_week);
+    const legacyBusiness = poi.biz_ext ?? {};
+    const openingHours =
+      asText(business.opentime_week) || asText(legacyBusiness.opentime2) || asText(legacyBusiness.open_time);
     const photos = Array.isArray(poi.photos)
       ? poi.photos
           .map((photo) => ({
@@ -257,9 +288,9 @@ export class AmapMapProvider implements MapProvider {
       address: joinAddressParts(poi.pname, poi.cityname, poi.adname, poi.address),
       lat: point?.lat ?? null,
       lng: point?.lng ?? null,
-      rating: asNumber(business.rating),
+      rating: asNumber(business.rating) ?? asNumber(legacyBusiness.rating),
       website: null,
-      phone: asText(business.tel) || null,
+      phone: asText(business.tel) || asText(poi.tel) || null,
       types: type
         ? type
             .split(';')
@@ -282,22 +313,37 @@ export class AmapMapProvider implements MapProvider {
   }
 
   async search(input: MapSearchInput) {
-    const params: Record<string, string> = {
+    const primaryParams: Record<string, string> = {
       keywords: input.query.trim(),
       page_size: '20',
       page_num: '1',
       show_fields: 'business',
       langCode: amapLanguage(input.language),
     };
+    const legacyParams: Record<string, string> = {
+      keywords: input.query.trim(),
+      offset: '20',
+      page: '1',
+      extensions: 'all',
+    };
 
-    let pathname = '/v5/place/text';
+    let primaryPathname = '/v5/place/text';
+    let legacyPathname = '/v3/place/text';
     if (input.locationBias) {
-      pathname = '/v5/place/around';
-      params.location = formatAmapPoint(toProviderCoordinates(input.locationBias, this));
-      params.radius = String(Math.min(50_000, Math.max(0, Math.round(input.locationBias.radius ?? 50_000))));
+      primaryPathname = '/v5/place/around';
+      legacyPathname = '/v3/place/around';
+      const location = formatAmapPoint(toProviderCoordinates(input.locationBias, this));
+      const radius = String(Math.min(50_000, Math.max(0, Math.round(input.locationBias.radius ?? 50_000))));
+      primaryParams.location = location;
+      primaryParams.radius = radius;
+      legacyParams.location = location;
+      legacyParams.radius = radius;
     }
 
-    const data = await this.request<AmapPlaceResponse>(pathname, params);
+    const data = await this.requestPoiWithLegacyFallback<AmapPlaceResponse>(
+      { pathname: primaryPathname, parameters: primaryParams },
+      { pathname: legacyPathname, parameters: legacyParams },
+    );
     return {
       places: (data.pois ?? []).map((poi) => this.mapPoi(poi)),
       source: this.id,
@@ -328,11 +374,24 @@ export class AmapMapProvider implements MapProvider {
   }
 
   async details(input: MapDetailsInput) {
-    const data = await this.request<AmapPlaceResponse>('/v5/place/detail', {
-      id: rawAmapPlaceId(input.placeId),
-      show_fields: 'business,navi,photos',
-      langCode: amapLanguage(input.language),
-    });
+    const id = rawAmapPlaceId(input.placeId);
+    const data = await this.requestPoiWithLegacyFallback<AmapPlaceResponse>(
+      {
+        pathname: '/v5/place/detail',
+        parameters: {
+          id,
+          show_fields: 'business,navi,photos',
+          langCode: amapLanguage(input.language),
+        },
+      },
+      {
+        pathname: '/v3/place/detail',
+        parameters: {
+          id,
+          extensions: 'all',
+        },
+      },
+    );
     return { place: data.pois?.[0] ? this.mapPoi(data.pois[0], true) : null };
   }
 
