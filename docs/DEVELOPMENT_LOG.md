@@ -12,6 +12,7 @@
 
 已改动：
 
+- 已发布草稿 PR #7，分支为 `agent/v3.2.2`，基线为 PR #6。
 - 将用户提供的 Key 写入被 Git 忽略的本地 `server/.env`，真实值不进入版本控制。
 - 真实请求确认输入提示、逆地理编码和 POI v3 可用；POI 2.0 v5 返回 `10012 / INSUFFICIENT_PRIVILEGES`。
 - 搜索、周边搜索和详情改为优先 v5，遇到 `10012` 自动回退 v3。
@@ -43,7 +44,7 @@ npm run verify:amap-live
 
 下一步：
 
-- 发布 `agent/v3.2.2` 草稿 PR 并等待 CI。
+- 等待草稿 PR #7 的 CI。
 - 下一个版本接入高德 JS API 底图；Web 服务 Key 不能代替 JS API Key 与安全密钥。
 
 ## 2026-07-23 — 高德 Web 服务 MVP（草稿 PR #6）

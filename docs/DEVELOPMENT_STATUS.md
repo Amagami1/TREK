@@ -9,7 +9,7 @@
 - 基线分支：`agent/amap-web-service`
 - 对应基线：草稿 PR #6，提交 `6bd635c`
 - 当前阶段：高德 Web 服务真实验收与免费 Key 兼容
-- 当前 PR：待发布
+- 当前 PR：草稿 PR #7
 
 ## 已完成到哪里
 
@@ -61,9 +61,8 @@ COOKIE_SECURE=false
 
 ## 当前剩余工作
 
-1. 发布 `agent/v3.2.2` 草稿 PR；
-2. 等待 GitHub Actions 结果；
-3. 下一版本进入高德 JS API 底图阶段。
+1. 等待草稿 PR #7 的 GitHub Actions 结果；
+2. 下一版本进入高德 JS API 底图阶段。
 
 ## 下一阶段入口
 
