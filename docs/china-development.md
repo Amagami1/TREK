@@ -52,17 +52,20 @@ TREK_REGION=cn
 
 这些值均可通过环境变量逐项覆盖，包括 `DEFAULT_LANGUAGE_PRIORITY`、`DEFAULT_CURRENCY`、`DEFAULT_TEMPERATURE_UNIT`、`DEFAULT_DISTANCE_UNIT`、`DEFAULT_TIME_FORMAT`、`DEFAULT_MAP_LAT`、`DEFAULT_MAP_LNG`、`DEFAULT_MAP_ZOOM`、`DEFAULT_FX_FROM` 和 `DEFAULT_FX_TO`。无效值会在启动时告警并回退，不会导致实例使用越界坐标或非法货币代码。
 
-`/api/config` 只向未登录客户端提供这些非敏感默认值。地图或路线服务的真实 Key 不属于该接口，必须保存在未提交的环境配置或服务端加密存储中。
+`/api/config` 只向未登录客户端提供这些非敏感默认值。地图或路线服务的真实 Key 不属于该接口。源码开发使用 `server/.env`，部署环境使用平台 Secret 或环境变量。
 
 ## 地图 Provider 与坐标边界
 
-TREK 的数据库、API 和前端业务模型统一使用 WGS-84。地图 Provider 通过服务端注册表选择；当前 `global` 适配器保留原有 Google Places/OpenStreetMap 行为，后续 Provider 使用同一套地点搜索、补全、详情和逆地理编码接口。
+TREK 的数据库、API 和前端业务模型统一使用 WGS-84。地图 Provider 通过服务端注册表选择；`global` 适配器保留原有 Google Places/OpenStreetMap 行为，`amap` 适配器提供高德关键词/周边搜索、输入提示、POI 详情和逆地理编码。
 
 ```bash
-TREK_MAPS_PROVIDER=global
+TREK_MAPS_PROVIDER=amap
+AMAP_WEB_SERVICE_KEY=<高德 Web 服务 API Key>
 ```
 
 Provider 如果原生使用 GCJ-02，只能在其 HTTP 请求和响应边界转换坐标：发出请求前由 WGS-84 转为 GCJ-02，返回地点后再转回 WGS-84。不得把 Provider 原始坐标直接写入行程或地点数据，否则切换底图、跨境旅行或更换 Provider 时会产生位置偏移。
+
+这里必须使用高德控制台创建的“Web 服务 API”类型 Key。JS API Key 不能调用这些服务，传错类型时高德会返回 `USERKEY_PLAT_NOMATCH`，TREK 将其作为 Provider 配置错误返回。后续高德底图会使用单独的 JS API Key 和安全密钥。
 
 ## 中国适配安全基线
 
@@ -82,6 +85,26 @@ npm run build
 - 简体中文资源键完整性，以及英文回退和未翻译界面文本审计。
 
 涉及具体业务模块时，还应运行该模块的单元、集成或端到端测试。合入 `main` 前以 GitHub Actions 结果为准。
+
+## 本地 `.env`
+
+从仓库根目录运行 `npm run dev` 时，npm 会在 `server` 工作区启动后端，因此本地配置文件应放在：
+
+```text
+server/.env
+```
+
+最小中国区高德配置：
+
+```dotenv
+TREK_REGION=cn
+TREK_MAPS_PROVIDER=amap
+AMAP_WEB_SERVICE_KEY=<你的 Web 服务 API Key>
+TZ=Asia/Shanghai
+COOKIE_SECURE=false
+```
+
+修改 Key 后重启后端进程即可生效。
 
 ## 凭据规则
 

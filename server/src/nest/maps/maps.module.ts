@@ -1,12 +1,13 @@
-import { Module } from '@nestjs/common';
 import { MapsController } from './maps.controller';
 import { MapsService } from './maps.service';
+import { AmapMapProvider } from './providers/amap-map.provider';
 import { GlobalMapProvider } from './providers/global-map.provider';
 import { MapProviderRegistry } from './providers/map-provider.registry';
+import { Module } from '@nestjs/common';
 
 /** Maps / geo domain (L3 leaf module). Registered in AppModule. */
 @Module({
   controllers: [MapsController],
-  providers: [GlobalMapProvider, MapProviderRegistry, MapsService],
+  providers: [GlobalMapProvider, AmapMapProvider, MapProviderRegistry, MapsService],
 })
 export class MapsModule {}
