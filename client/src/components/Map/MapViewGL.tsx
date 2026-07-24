@@ -1050,7 +1050,7 @@ export function MapViewGL({
           mode={trackingMode}
           error={trackingError}
           onClick={cycleTrackingMode}
-          bottomOffset={buttonBottom as unknown as number}
+          bottomOffset={buttonBottom}
         />
       )}
       {/* Hover tooltip — cursor-following name/category/address card, identical to

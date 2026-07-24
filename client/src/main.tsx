@@ -19,6 +19,7 @@ import './index.css'
 // drag events from touch gestures over draggable elements — it only hooks touch, so
 // desktop mouse dragging is untouched (#1265).
 import 'drag-drop-touch'
+import './pwa/installState'
 import { startConnectivityProbe } from './sync/connectivity'
 import { requestPersistentStorage } from './sync/persistentStorage'
 

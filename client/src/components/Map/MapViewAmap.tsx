@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useGeolocation } from '../../hooks/useGeolocation';
 import { useTranslation } from '../../i18n';
 import type { Place } from '../../types';
 import { fromAmapBounds, fromAmapLngLat, toAmapPath, toAmapPosition } from './amapCoordinates';
 import { loadAmapJsApi } from './amapLoader';
+import LocationButton from './LocationButton';
 import type { Poi } from './poiCategories';
 
 interface Props {
@@ -34,6 +36,38 @@ interface Props {
 
 function validPlace(place: Place): place is Place & { lat: number; lng: number } {
   return place.lat != null && place.lng != null && Number.isFinite(place.lat) && Number.isFinite(place.lng);
+}
+
+function locationElement(heading: number | null): HTMLDivElement {
+  const element = document.createElement('div');
+  element.setAttribute('aria-hidden', 'true');
+  element.style.cssText = [
+    'width:22px',
+    'height:22px',
+    'border-radius:999px',
+    'background:#3b82f6',
+    'border:4px solid #fff',
+    'box-shadow:0 2px 10px rgba(0,0,0,.3)',
+    'position:relative',
+    'box-sizing:border-box',
+    'pointer-events:none',
+  ].join(';');
+  if (heading != null && Number.isFinite(heading)) {
+    const arrow = document.createElement('div');
+    arrow.style.cssText = [
+      'position:absolute',
+      'left:3px',
+      'top:-14px',
+      'width:8px',
+      'height:14px',
+      'clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%)',
+      'background:#3b82f6',
+      `transform:rotate(${heading}deg)`,
+      'transform-origin:50% 25px',
+    ].join(';');
+    element.appendChild(arrow);
+  }
+  return element;
 }
 
 function markerElement(
@@ -127,6 +161,9 @@ export const MapViewAmap = memo(function MapViewAmap({
   const placeMarkersRef = useRef<AMap.Marker[]>([]);
   const poiMarkersRef = useRef<AMap.Marker[]>([]);
   const pathOverlaysRef = useRef<AMap.Polyline[]>([]);
+  const locationMarkerRef = useRef<AMap.Marker | null>(null);
+  const locationAccuracyRef = useRef<AMap.Circle | null>(null);
+  const locationCenteredRef = useRef(false);
   const callbacksRef = useRef({ onMarkerClick, onMapClick, onMapContextMenu, onViewportChange, onMapReady });
   callbacksRef.current = { onMarkerClick, onMapClick, onMapContextMenu, onViewportChange, onMapReady };
   const initialCenterRef = useRef(center);
@@ -134,6 +171,16 @@ export const MapViewAmap = memo(function MapViewAmap({
   const [centerLat, centerLng] = center;
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const {
+    position: userPosition,
+    mode: trackingMode,
+    error: trackingError,
+    cycleMode: cycleTrackingMode,
+  } = useGeolocation();
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+  const locationButtonBottom = hasDayDetail
+    ? 'calc(var(--bottom-nav-h, 84px) + 20px + var(--day-panel-h, 0px) + 12px)'
+    : 'calc(var(--bottom-nav-h, 84px) + 12px)';
 
   const padding = useMemo(() => {
     const mobile = typeof window !== 'undefined' && window.innerWidth < 768;
@@ -263,6 +310,9 @@ export const MapViewAmap = memo(function MapViewAmap({
       placeMarkersRef.current = [];
       poiMarkersRef.current = [];
       pathOverlaysRef.current = [];
+      locationMarkerRef.current = null;
+      locationAccuracyRef.current = null;
+      locationCenteredRef.current = false;
       try {
         mapRef.current?.destroy();
       } catch {
@@ -391,6 +441,69 @@ export const MapViewAmap = memo(function MapViewAmap({
 
   useEffect(() => {
     const map = mapRef.current;
+    const AMapNs = namespaceRef.current;
+    if (!map || !AMapNs || !ready) return;
+
+    const removeLocation = () => {
+      if (locationMarkerRef.current) map.remove(locationMarkerRef.current);
+      if (locationAccuracyRef.current) map.remove(locationAccuracyRef.current);
+      locationMarkerRef.current = null;
+      locationAccuracyRef.current = null;
+      locationCenteredRef.current = false;
+    };
+
+    if (trackingMode === 'off' || !userPosition) {
+      removeLocation();
+      return;
+    }
+
+    const position = toAmapPosition([userPosition.lat, userPosition.lng]);
+    if (!locationMarkerRef.current) {
+      locationMarkerRef.current = new AMapNs.Marker({
+        position,
+        content: locationElement(userPosition.heading),
+        anchor: 'center',
+        zIndex: 600,
+      });
+      map.add(locationMarkerRef.current);
+    } else {
+      locationMarkerRef.current.setPosition(position);
+      locationMarkerRef.current.setContent(locationElement(userPosition.heading));
+    }
+
+    if (userPosition.accuracy < 500) {
+      if (!locationAccuracyRef.current) {
+        locationAccuracyRef.current = new AMapNs.Circle({
+          center: position,
+          radius: userPosition.accuracy,
+          strokeColor: '#3b82f6',
+          strokeOpacity: 0.35,
+          strokeWeight: 1,
+          fillColor: '#3b82f6',
+          fillOpacity: 0.12,
+          zIndex: 550,
+        });
+        map.add(locationAccuracyRef.current);
+      } else {
+        locationAccuracyRef.current.setCenter(position);
+        locationAccuracyRef.current.setRadius(userPosition.accuracy);
+      }
+    } else if (locationAccuracyRef.current) {
+      map.remove(locationAccuracyRef.current);
+      locationAccuracyRef.current = null;
+    }
+
+    if (trackingMode === 'follow') {
+      map.setZoomAndCenter(Math.max(map.getZoom(), 16), position);
+      locationCenteredRef.current = true;
+    } else if (!locationCenteredRef.current) {
+      map.setZoomAndCenter(Math.max(map.getZoom(), 15), position);
+      locationCenteredRef.current = true;
+    }
+  }, [ready, trackingMode, userPosition]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map || !ready) return;
     const fitPlaces = dayPlaces.length ? dayPlaces : places;
     const ids = new Set(fitPlaces.map((place) => place.id));
@@ -404,6 +517,14 @@ export const MapViewAmap = memo(function MapViewAmap({
   return (
     <div className="relative h-full w-full bg-[#e5e7eb]" data-testid="amap-view">
       <div ref={containerRef} className="h-full w-full" />
+      {isMobile && (
+        <LocationButton
+          mode={trackingMode}
+          error={trackingError}
+          onClick={cycleTrackingMode}
+          bottomOffset={locationButtonBottom}
+        />
+      )}
       {loadError && (
         <div
           role="alert"

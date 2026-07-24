@@ -395,6 +395,15 @@ const settings: TranslationStrings = {
   'settings.general.travelMap': 'Travel & map',
 
   // ── Offline (#1135)
+  'settings.pwa.title': '安裝 TREK',
+  'settings.pwa.subtitle': '像原生 App 一樣使用 TREK',
+  'settings.pwa.hint': '從主畫面快速開啟旅程，並在旅途中繼續使用離線規劃。',
+  'settings.pwa.install': '安裝 App',
+  'settings.pwa.installing': '正在開啟…',
+  'settings.pwa.installed': '已安裝',
+  'settings.pwa.ready': 'TREK 已安裝到此裝置',
+  'settings.pwa.iosHint': '在 iPhone 或 iPad 上，點選「分享」，再選擇「加入主畫面」。',
+  'settings.pwa.browserHint': '開啟瀏覽器選單，選擇「安裝 App」或「加入主畫面」。',
   'settings.offline.cache.title': '離線快取',
   'settings.offline.mode.title': '離線模式',
   'settings.offline.mode.force': '強制離線模式',

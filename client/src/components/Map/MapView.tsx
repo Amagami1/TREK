@@ -724,7 +724,7 @@ export const MapView = memo(function MapView({
       mode={trackingMode}
       error={trackingError}
       onClick={cycleTrackingMode}
-      bottomOffset={locationButtonBottom as unknown as number}
+      bottomOffset={locationButtonBottom}
     />}
     </div>
 

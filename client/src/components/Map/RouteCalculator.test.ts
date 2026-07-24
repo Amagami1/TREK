@@ -5,6 +5,7 @@ import {
   calculateRoute,
   calculateSegments,
   clearRouteCache,
+  clearRouteMemoryCache,
   optimizeRoute,
   generateGoogleMapsUrl,
   withHotelBookends,
@@ -33,8 +34,9 @@ const wp2 = { lat: 48.8600, lng: 2.3600 }
 let apiDistance = 5000
 let apiDuration = 360
 
-beforeEach(() => {
-  clearRouteCache()
+beforeEach(async () => {
+  await clearRouteCache()
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
   apiDistance = 5000
   apiDuration = 360
   server.use(
@@ -152,6 +154,36 @@ describe('calculateRoute', () => {
     const result = await calculateRoute([wp1, wp2], 'cycling')
     expect(result.distance).toBe(4100)
     expect(result.duration).toBe(900)
+  })
+
+  it('FE-COMP-ROUTECALCULATOR-028: restores a durable route after an offline PWA restart', async () => {
+    let requests = 0
+    server.use(
+      http.post('/api/maps/route', async ({ request }) => {
+        requests += 1
+        const body = await request.json() as { waypoints: typeof wp1[] }
+        return HttpResponse.json({
+          coordinates: body.waypoints.map(({ lat, lng }) => [lat, lng]),
+          distance: 2300,
+          duration: 1200,
+          legs: [{
+            from: [wp1.lat, wp1.lng],
+            to: [wp2.lat, wp2.lng],
+            distance: 2300,
+            duration: 1200,
+          }],
+          source: 'amap',
+        })
+      })
+    )
+
+    await calculateRoute([wp1, wp2], 'walking')
+    clearRouteMemoryCache()
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+
+    const restored = await calculateRoute([wp1, wp2], 'walking')
+    expect(restored.distance).toBe(2300)
+    expect(requests).toBe(1)
   })
 })
 
