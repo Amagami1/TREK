@@ -1,3 +1,4 @@
+import { mapsRouteResultSchema, type MapsRouteResult, type RouteProfile } from '@trek/shared';
 import Dexie, { type Table } from 'dexie';
 import type { Trip, Day, Place, PackingItem, TodoItem, BudgetItem, Reservation, TripFile, Accommodation, TripMember, Tag, Category } from '../types';
 
@@ -87,6 +88,14 @@ export interface ImportSourceFile {
   createdAt: number;
 }
 
+/** Provider-neutral route snapshot used after a PWA restart or network loss. */
+export interface CachedRouteEntry {
+  key: string;
+  profile: RouteProfile;
+  result: MapsRouteResult;
+  cachedAt: number;
+}
+
 // ── Dexie class ────────────────────────────────────────────────────────────────
 
 /**
@@ -133,6 +142,7 @@ class TrekOfflineDb extends Dexie {
   syncMeta!: Table<SyncMeta, number>;
   blobCache!: Table<BlobCacheEntry, string>;
   importFiles!: Table<ImportSourceFile, [string, string]>;
+  routeCache!: Table<CachedRouteEntry, string>;
 
   constructor(name: string = ANON_DB_NAME) {
     super(name);
@@ -172,6 +182,12 @@ class TrekOfflineDb extends Dexie {
     // v4: durable store for booking-import source files (survives a reload mid-parse).
     this.version(4).stores({
       importFiles: '[jobId+fileName], jobId, createdAt',
+    });
+
+    // v5: persist normalized WGS-84 routes so the planner can redraw routes
+    // after a PWA restart without contacting AMap or OSRM.
+    this.version(5).stores({
+      routeCache: 'key, profile, cachedAt',
     });
   }
 }
@@ -328,6 +344,46 @@ export async function getImportFiles(jobId: string): Promise<File[]> {
 /** Drop a job's stored source files once they've been handed to the review flow. */
 export async function deleteImportFiles(jobId: string): Promise<void> {
   try { await offlineDb.importFiles.where('jobId').equals(jobId).delete(); } catch { /* ignore */ }
+}
+
+// ── Route cache ──────────────────────────────────────────────────────────────
+
+export const ROUTE_CACHE_MAX_ENTRIES = 200;
+
+export async function getCachedRoute(key: string): Promise<CachedRouteEntry | null> {
+  try {
+    const entry = await offlineDb.routeCache.get(key);
+    if (!entry) return null;
+    const parsed = mapsRouteResultSchema.safeParse(entry.result);
+    if (!parsed.success) {
+      await offlineDb.routeCache.delete(key);
+      return null;
+    }
+    return { ...entry, result: parsed.data };
+  } catch {
+    return null;
+  }
+}
+
+export async function putCachedRoute(entry: CachedRouteEntry): Promise<void> {
+  try {
+    await offlineDb.routeCache.put(entry);
+    const count = await offlineDb.routeCache.count();
+    if (count <= ROUTE_CACHE_MAX_ENTRIES) return;
+    const excess = count - ROUTE_CACHE_MAX_ENTRIES;
+    const oldest = await offlineDb.routeCache.orderBy('cachedAt').limit(excess).primaryKeys();
+    if (oldest.length) await offlineDb.routeCache.bulkDelete(oldest);
+  } catch {
+    // Storage can be unavailable in private mode; the in-memory cache still works.
+  }
+}
+
+export async function clearCachedRoutes(): Promise<void> {
+  try {
+    await offlineDb.routeCache.clear();
+  } catch {
+    /* best effort */
+  }
 }
 
 // ── Blob-cache budget ───────────────────────────────────────────────────────

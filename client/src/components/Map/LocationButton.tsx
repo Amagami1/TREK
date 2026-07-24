@@ -7,7 +7,7 @@ interface Props {
   onClick: () => void
   // Offset from the bottom edge — callers push this up above the mobile
   // bottom nav. Defaults to 20px for desktop.
-  bottomOffset?: number
+  bottomOffset?: number | string
 }
 
 // Three-state FAB. Matches the Apple/Google Maps pattern:
@@ -36,8 +36,8 @@ export default function LocationButton({ mode, error, onClick, bottomOffset = 20
         bottom: bottomOffset,
         right: 12,
         zIndex: 1000,
-        width: 42,
-        height: 42,
+        width: 44,
+        height: 44,
         borderRadius: '50%',
         border: 'none',
         cursor: 'pointer',

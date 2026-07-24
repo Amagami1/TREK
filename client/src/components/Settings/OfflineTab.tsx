@@ -26,6 +26,7 @@ import { useNetworkMode } from '../../hooks/useNetworkMode'
 import { useTranslation } from '../../i18n'
 import type { SyncMeta, QueuedMutation } from '../../db/offlineDb'
 import type { Trip } from '../../types'
+import PwaInstallCard from './PwaInstallCard'
 
 interface CachedTripRow {
   trip: Trip
@@ -180,6 +181,8 @@ export default function OfflineTab(): React.ReactElement {
 
   return (
     <div>
+      <PwaInstallCard />
+
       {/* Offline mode + prepare */}
       <Section title={t('settings.offline.mode.title')} icon={CloudOff}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

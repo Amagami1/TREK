@@ -419,6 +419,16 @@ const settings: TranslationStrings = {
   'settings.general.travelMap': 'Du lịch & bản đồ',
 
   // ── Offline (#1135)
+  'settings.pwa.title': 'Install TREK',
+  'settings.pwa.subtitle': 'Use TREK like an app',
+  'settings.pwa.hint':
+    'Open trips faster from your home screen and keep the offline planner available while travelling.',
+  'settings.pwa.install': 'Install app',
+  'settings.pwa.installing': 'Opening…',
+  'settings.pwa.installed': 'Installed',
+  'settings.pwa.ready': 'TREK is installed on this device',
+  'settings.pwa.iosHint': 'On iPhone or iPad, tap Share and then “Add to Home Screen”.',
+  'settings.pwa.browserHint': 'Open your browser menu and choose “Install app” or “Add to Home Screen”.',
   'settings.offline.cache.title': 'Bộ nhớ đệm ngoại tuyến',
   'settings.offline.mode.title': 'Chế độ ngoại tuyến',
   'settings.offline.mode.force': 'Bắt buộc chế độ ngoại tuyến',

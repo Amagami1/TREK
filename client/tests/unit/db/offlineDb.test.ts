@@ -27,6 +27,9 @@ import {
   reopenAnonymous,
   deleteCurrentUserDb,
   enforceBlobBudget,
+  getCachedRoute,
+  putCachedRoute,
+  type CachedRouteEntry,
   type QueuedMutation,
   type SyncMeta,
   type BlobCacheEntry,
@@ -201,6 +204,43 @@ describe('offlineDb — syncMeta', () => {
     const stored = await offlineDb.syncMeta.get(7);
     expect(stored).toBeDefined();
     expect(stored!.status).toBe('idle');
+  });
+});
+
+describe('offlineDb — route cache', () => {
+  it('persists normalized routes for use after a PWA restart', async () => {
+    const entry: CachedRouteEntry = {
+      key: 'walking:2.3522,48.8566;2.36,48.86',
+      profile: 'walking',
+      cachedAt: Date.now(),
+      result: {
+        coordinates: [[48.8566, 2.3522], [48.86, 2.36]],
+        distance: 1200,
+        duration: 900,
+        legs: [{
+          from: [48.8566, 2.3522],
+          to: [48.86, 2.36],
+          distance: 1200,
+          duration: 900,
+        }],
+        source: 'amap',
+      },
+    };
+
+    await putCachedRoute(entry);
+    expect(await getCachedRoute(entry.key)).toEqual(entry);
+  });
+
+  it('drops a malformed persisted route instead of blocking a network refresh', async () => {
+    await offlineDb.routeCache.put({
+      key: 'broken',
+      profile: 'driving',
+      cachedAt: Date.now(),
+      result: { coordinates: [], distance: -1, duration: 0, legs: [], source: '' },
+    } as unknown as CachedRouteEntry);
+
+    expect(await getCachedRoute('broken')).toBeNull();
+    expect(await offlineDb.routeCache.get('broken')).toBeUndefined();
   });
 });
 

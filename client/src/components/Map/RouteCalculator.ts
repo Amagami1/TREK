@@ -1,6 +1,8 @@
-import type { RouteProfile } from '@trek/shared'
+import { mapsRouteResultSchema, type MapsRouteResult, type RouteProfile } from '@trek/shared'
 import { mapsApi } from '../../api/client'
+import { clearCachedRoutes, getCachedRoute, putCachedRoute } from '../../db/offlineDb'
 import { useSettingsStore } from '../../store/settingsStore'
+import { isEffectivelyOffline } from '../../sync/networkMode'
 import type { DistanceUnit, RouteResult, RouteSegment, RouteWithLegs, Waypoint, RouteAnchors } from '../../types'
 import { formatDistance } from '../../utils/units'
 
@@ -19,7 +21,13 @@ const routeCache = new Map<string, RouteWithLegs>()
 const ROUTE_CACHE_MAX = 200
 
 /** Clears memoized routes after routing configuration or test fixtures change. */
-export function clearRouteCache(): void {
+export async function clearRouteCache(): Promise<void> {
+  routeCache.clear()
+  await clearCachedRoutes()
+}
+
+/** Test and lifecycle helper: emulate a PWA restart without deleting durable routes. */
+export function clearRouteMemoryCache(): void {
   routeCache.clear()
 }
 
@@ -203,27 +211,54 @@ export async function calculateRouteWithLegs(
   const cached = routeCache.get(cacheKey)
   if (cached) return cached
 
-  let raw: {
-    coordinates: [number, number][]
-    distance: number
-    duration: number
-    legs: { from: [number, number]; to: [number, number]; distance: number; duration: number }[]
+  const persistentKey = `${profile}:${coords}`
+  const persisted = await getCachedRoute(persistentKey)
+  const age = persisted ? Date.now() - persisted.cachedAt : Number.POSITIVE_INFINITY
+  const freshFor = profile === 'driving' || profile === 'transit' ? 10 * 60_000 : 24 * 60 * 60_000
+  const usableOffline = age <= 30 * 24 * 60 * 60_000
+
+  if (persisted && (age <= freshFor || (isEffectivelyOffline() && usableOffline))) {
+    return materializeRoute(persisted.result, profile, cacheKey)
   }
+  if (isEffectivelyOffline()) {
+    throw new Error('No cached route is available offline')
+  }
+
+  let raw: MapsRouteResult
   try {
     raw = await mapsApi.route({ waypoints, profile }, signal)
   } catch (error) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-    if (profile === 'transit') throw error
-    raw = await calculateOsrmFallback(waypoints, profile, signal)
+    if (profile === 'transit') {
+      if (persisted && usableOffline) return materializeRoute(persisted.result, profile, cacheKey)
+      throw error
+    }
+    try {
+      raw = await calculateOsrmFallback(waypoints, profile, signal)
+    } catch (fallbackError) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      if (persisted && usableOffline) return materializeRoute(persisted.result, profile, cacheKey)
+      throw fallbackError
+    }
   }
 
-  const legs: RouteSegment[] = raw.legs.map((leg): RouteSegment => {
-    const mid: [number, number] = [(leg.from[0] + leg.to[0]) / 2, (leg.from[1] + leg.to[1]) / 2]
+  await putCachedRoute({ key: persistentKey, profile, result: raw, cachedAt: Date.now() })
+  return materializeRoute(raw, profile, cacheKey)
+}
+
+function materializeRoute(raw: MapsRouteResult, profile: RouteProfile, cacheKey: string): RouteWithLegs {
+  // IndexedDB is a persistence boundary: validate old or manually modified rows
+  // before using them, then materialize exact tuples for the map renderer.
+  const validated = mapsRouteResultSchema.parse(raw)
+  const legs: RouteSegment[] = validated.legs.map((leg): RouteSegment => {
+    const from: [number, number] = [leg.from[0]!, leg.from[1]!]
+    const to: [number, number] = [leg.to[0]!, leg.to[1]!]
+    const mid: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
     const walkingDuration = leg.distance / (5000 / 3600)
     return {
       mid,
-      from: leg.from,
-      to: leg.to,
+      from,
+      to,
       distance: leg.distance,
       duration: leg.duration,
       walkingText: formatDuration(profile === 'walking' ? leg.duration : walkingDuration),
@@ -234,9 +269,9 @@ export async function calculateRouteWithLegs(
   })
 
   const result: RouteWithLegs = {
-    coordinates: raw.coordinates,
-    distance: raw.distance,
-    duration: raw.duration,
+    coordinates: validated.coordinates.map((coordinate) => [coordinate[0]!, coordinate[1]!]),
+    distance: validated.distance,
+    duration: validated.duration,
     legs,
   }
   routeCache.set(cacheKey, result)
@@ -251,12 +286,7 @@ async function calculateOsrmFallback(
   waypoints: Waypoint[],
   profile: Exclude<RouteProfile, 'transit'>,
   signal?: AbortSignal,
-): Promise<{
-  coordinates: [number, number][]
-  distance: number
-  duration: number
-  legs: { from: [number, number]; to: [number, number]; distance: number; duration: number }[]
-}> {
+): Promise<MapsRouteResult> {
   const coords = waypoints.map((point) => `${point.lng},${point.lat}`).join(';')
   const url = `${OSRM_PROFILE_BASE[profile]}/${coords}?overview=full&geometries=geojson&annotations=distance,duration`
   const response = await fetch(url, { signal })
@@ -274,6 +304,7 @@ async function calculateOsrmFallback(
       distance: leg.distance,
       duration: leg.duration,
     })),
+    source: 'osrm',
   }
 }
 

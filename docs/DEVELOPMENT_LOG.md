@@ -2,6 +2,58 @@
 
 此文件记录个人化改造的决策与验证，不替代上游版本发布日志。新记录按时间倒序追加，并与对应代码放在同一次提交中。
 
+## 2026-07-25 — v3.5.0 手机端与 PWA 首轮核心路径
+
+目标：
+
+- 让行程规划的高频入口在手机上单手可达，同时保留地图上下文。
+- 补齐高德底图实时定位，并让路线在 PWA 重启或断网后继续可用。
+- 提供可发现的安装入口和可靠的浏览器/iOS 安装状态说明。
+
+已改动：
+
+- 分支为 `agent/v3.5.0`，基线为 PR #9；草稿 PR 待发布后回填。
+- 手机端计划/地点入口移至底部停靠栏，避开右侧地图定位按钮。
+- 新增通用 `MobileBottomSheet`：保留部分地图、支持滑动下拉、遮罩点击、Escape、焦点恢复和安全区。
+- 计划/地点可在面板内直接切换，关键触控目标不小于 44 px。
+- 高德地图补齐实时位置标记、精度圈、航向、首次定位和持续跟随，并在画布边界完成 WGS-84/GCJ-02 转换。
+- 新增 IndexedDB v5 路线缓存；按用户隔离并限制 200 条，联网新鲜期按模式区分，断网最多使用 30 天快照。
+- 持久路线使用共享契约重新校验，损坏快照会被自动删除；内存缓存与持久缓存均可显式清理。
+- 设置页新增 PWA 安装卡片，支持 `beforeinstallprompt`、`appinstalled`、iOS 主屏幕指引和独立模式检测。
+- 22 个语言包同步新增安装相关键；根包、三端工作区和 Helm Chart 升级到 `3.5.0`。
+
+验证：
+
+- 三端 TypeScript 类型检查通过。
+- 移动/PWA 定向回归通过：底部面板、PWA 安装、高德定位、路线缓存、离线数据库和行程规划页共 109 项。
+- 语言文件/键严格一致，简体中文审计通过；变更文件 ESLint 为 0 错误。
+- 完整生产构建通过，PWA 生成 88 个预缓存条目；高德地图继续作为独立按需块。
+- 中国区基线通过：服务端 89/89、客户端离线数据库 23/23，中文键一致性与中文审计通过。
+- 项目归属检查通过；真实高德地点服务复验为搜索 20 条、补全 5 条、故宫评分 4.9、逆地理成功。
+- 真实高德路线复验通过：驾车 4551 m / 1277 s、步行 4849 m / 3879 s、骑行 4767 m / 1754 s、公交 6848 m / 4383 s，均返回 WGS-84 可绘制几何。
+
+实际执行：
+
+```bash
+npm run typecheck --workspace=shared
+npm run typecheck --workspace=server
+npm run typecheck --workspace=client
+npm run test --workspace=client -- src/components/shared/MobileBottomSheet.test.tsx src/components/Settings/PwaInstallCard.test.tsx src/components/Map/MapViewAmap.test.tsx src/components/Map/RouteCalculator.test.ts tests/unit/db/offlineDb.test.ts src/pages/TripPlannerPage.test.tsx
+npm run i18n:parity:strict --workspace=shared
+npm run i18n:zh-audit --workspace=shared
+npm run build
+npm run verify:cn-baseline
+npm run check:identity
+npm run verify:amap-live
+npm run verify:amap-routing-live
+```
+
+下一步：
+
+- 使用 Android/iOS 真机验收安装、底部安全区、滑动面板和定位权限。
+- 补齐高德底图预订/交通叠层、弱网状态提示及更多旅中离线数据。
+- 补充 JS API Key、安全密钥和域名白名单后完成高德浏览器真实验收。
+
 ## 2026-07-24 — v3.4.0 国内路线规划
 
 目标：

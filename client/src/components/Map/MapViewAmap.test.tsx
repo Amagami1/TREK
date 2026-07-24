@@ -7,6 +7,7 @@ const amapMock = vi.hoisted(() => {
   const maps: any[] = [];
   const markers: any[] = [];
   const polylines: any[] = [];
+  const circles: any[] = [];
 
   class LngLat {
     constructor(
@@ -29,6 +30,7 @@ const amapMock = vi.hoisted(() => {
     setZoomAndCenter = vi.fn();
     panTo = vi.fn();
     setFitView = vi.fn();
+    getZoom = vi.fn(() => 10);
     containerToLngLat = vi.fn(() => new LngLat(116.4037, 39.9102));
     constructor(
       public container: HTMLElement,
@@ -56,6 +58,12 @@ const amapMock = vi.hoisted(() => {
 
   class Marker {
     handlers = new Map<string, (...args: any[]) => void>();
+    setPosition = vi.fn((position: any) => {
+      this.options.position = position;
+    });
+    setContent = vi.fn((content: HTMLElement) => {
+      this.options.content = content;
+    });
     constructor(public options: any) {
       markers.push(this);
     }
@@ -73,6 +81,18 @@ const amapMock = vi.hoisted(() => {
     }
   }
 
+  class Circle {
+    setCenter = vi.fn((center: any) => {
+      this.options.center = center;
+    });
+    setRadius = vi.fn((radius: number) => {
+      this.options.radius = radius;
+    });
+    constructor(public options: any) {
+      circles.push(this);
+    }
+  }
+
   class Pixel {
     constructor(
       public x: number,
@@ -81,21 +101,44 @@ const amapMock = vi.hoisted(() => {
   }
 
   return {
-    namespace: { Map: AmapMap, Marker, Polyline, Pixel },
+    namespace: { Map: AmapMap, Marker, Polyline, Circle, Pixel },
     maps,
     markers,
     polylines,
+    circles,
     LngLat,
     reset() {
       maps.length = 0;
       markers.length = 0;
       polylines.length = 0;
+      circles.length = 0;
     },
   };
 });
 
+const geoMock = vi.hoisted(() => ({
+  value: {
+    position: null as null | {
+      lat: number;
+      lng: number;
+      accuracy: number;
+      heading: number | null;
+      speed: number | null;
+      timestamp: number;
+    },
+    mode: 'off' as 'off' | 'show' | 'follow',
+    error: null as string | null,
+    cycleMode: vi.fn(),
+    setMode: vi.fn(),
+  },
+}));
+
 vi.mock('./amapLoader', () => ({
   loadAmapJsApi: vi.fn(async () => amapMock.namespace),
+}));
+
+vi.mock('../../hooks/useGeolocation', () => ({
+  useGeolocation: vi.fn(() => geoMock.value),
 }));
 
 import { loadAmapJsApi } from './amapLoader';
@@ -103,7 +146,11 @@ import { MapViewAmap } from './MapViewAmap';
 
 afterEach(() => {
   amapMock.reset();
+  geoMock.value.position = null;
+  geoMock.value.mode = 'off';
+  geoMock.value.error = null;
   vi.clearAllMocks();
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
 });
 
 describe('MapViewAmap', () => {
@@ -182,5 +229,28 @@ describe('MapViewAmap', () => {
     const path = amapMock.polylines[0].options.path;
     expect(path[0][0]).toBeGreaterThan(116.4);
     expect(path[0][1]).toBeGreaterThan(39.91);
+  });
+
+  it('shows and follows the live mobile location using converted AMap coordinates', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    geoMock.value.position = {
+      lat: 39.908823,
+      lng: 116.39747,
+      accuracy: 18,
+      heading: 35,
+      speed: null,
+      timestamp: Date.now(),
+    };
+    geoMock.value.mode = 'follow';
+
+    render(<MapViewAmap jsApiKey="public-browser-key" serviceHost="/api/maps/amap-service/_AMapService" />);
+
+    await waitFor(() => expect(amapMock.circles).toHaveLength(1));
+    const locationPosition = amapMock.markers[0].options.position;
+    expect(locationPosition[0]).toBeGreaterThan(116.4);
+    expect(locationPosition[1]).toBeGreaterThan(39.91);
+    expect(amapMock.circles[0].options.radius).toBe(18);
+    expect(amapMock.maps[0].setZoomAndCenter).toHaveBeenCalledWith(16, locationPosition);
+    expect(document.querySelector('button[aria-label="Stop following"]')).toBeInTheDocument();
   });
 });
