@@ -479,6 +479,9 @@ const settings: TranslationStrings = {
   'settings.offline.banner.syncing': 'Synchronizowanie {count}…',
   'settings.offline.banner.failed': 'Nie udało się zsynchronizować: {count}',
   'settings.offline.banner.conflicts': 'Konflikty: {count}',
+  'settings.offline.banner.serverUnavailable': 'Server unreachable · using cached data',
+  'settings.offline.banner.proxyWall': 'Sign-in gateway is blocking TREK',
+  'settings.offline.banner.slow': 'Weak network · cached data stays available',
 };
 
 export default settings;

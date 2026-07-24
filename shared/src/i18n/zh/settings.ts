@@ -446,6 +446,9 @@ const settings: TranslationStrings = {
   'settings.offline.banner.syncing': '正在同步 {count} 项…',
   'settings.offline.banner.failed': '同步失败：{count}',
   'settings.offline.banner.conflicts': '冲突：{count}',
+  'settings.offline.banner.serverUnavailable': '服务器暂时不可达 · 正在使用缓存数据',
+  'settings.offline.banner.proxyWall': '登录网关阻止了 TREK 连接',
+  'settings.offline.banner.slow': '网络较弱 · 缓存数据仍可使用',
 };
 
 export default settings;

@@ -452,6 +452,9 @@ const settings: TranslationStrings = {
   'settings.offline.banner.syncing': '{count} 件を同期中…',
   'settings.offline.banner.failed': '同期に失敗: {count}',
   'settings.offline.banner.conflicts': '競合: {count}',
+  'settings.offline.banner.serverUnavailable': 'サーバーに接続できません · キャッシュを使用中',
+  'settings.offline.banner.proxyWall': 'サインインゲートウェイが TREK をブロックしています',
+  'settings.offline.banner.slow': '低速ネットワーク · キャッシュは引き続き利用できます',
 };
 
 export default settings;

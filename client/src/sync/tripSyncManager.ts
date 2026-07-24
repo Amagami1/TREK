@@ -78,6 +78,18 @@ function isVideo(file: TripFile): boolean {
   return file.mime_type.startsWith('video/')
 }
 
+function isReservationAttachment(file: TripFile): boolean {
+  return file.reservation_id != null
+    || (file.linked_reservation_ids || []).some(id => id != null)
+}
+
+function shouldCacheTravelDocument(file: TripFile): boolean {
+  if (!file.url || isVideo(file)) return false
+  // General trip photos remain opportunistic; booking-linked images are often
+  // tickets or QR codes and must be available after the traveler loses signal.
+  return !isPhoto(file) || isReservationAttachment(file)
+}
+
 // ── Core logic ────────────────────────────────────────────────────────────────
 
 /** Fetch bundle + write all entities for one trip into Dexie. */
@@ -103,12 +115,12 @@ async function syncTrip(tripId: number): Promise<void> {
   })
 }
 
-/** Cache non-photo file blobs for a trip. Fire-and-forget safe. */
+/** Cache travel-document file blobs for a trip. Fire-and-forget safe. */
 async function cacheFilesForTrip(files: TripFile[]): Promise<void> {
-  const nonPhotos = files.filter(f => f.url && !isPhoto(f) && !isVideo(f))
+  const travelDocuments = files.filter(shouldCacheTravelDocument)
   let cached = 0
 
-  for (const file of nonPhotos) {
+  for (const file of travelDocuments) {
     // Skip if already cached
     const existing = await offlineDb.blobCache.get(file.url!)
     if (existing) { cached++; continue }

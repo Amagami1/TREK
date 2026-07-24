@@ -1,12 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bike, Bus, Car, CarTaxiFront, Plane, Route, Sailboat, Ship, Train, TramFront } from 'lucide-react';
+import { createElement, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { useGeolocation } from '../../hooks/useGeolocation';
+import { useTransportRoutes } from '../../hooks/useTransportRoutes';
 import { useTranslation } from '../../i18n';
-import type { Place } from '../../types';
+import { useSettingsStore } from '../../store/settingsStore';
+import type { Place, Reservation } from '../../types';
 import { fromAmapBounds, fromAmapLngLat, toAmapPath, toAmapPosition } from './amapCoordinates';
 import { loadAmapJsApi } from './amapLoader';
 import LocationButton from './LocationButton';
 import type { Poi } from './poiCategories';
+import { buildAmapReservationOverlays, type AmapTransportType } from './reservationsAmap';
 
 interface Props {
   jsApiKey: string;
@@ -28,10 +33,68 @@ interface Props {
   rightWidth?: number;
   hasInspector?: boolean;
   hasDayDetail?: boolean;
+  reservations?: Reservation[];
+  visibleConnectionIds?: number[];
+  showTransitRoutes?: boolean;
+  showReservationStats?: boolean;
+  onReservationClick?: (reservationId: number) => void;
   pois?: Poi[];
   onPoiClick?: (poi: Poi) => void;
   onViewportChange?: (bbox: { south: number; west: number; north: number; east: number }) => void;
   onMapReady?: (map: null) => void;
+}
+
+const RESERVATION_ICONS: Record<AmapTransportType, typeof Plane> = {
+  flight: Plane,
+  train: Train,
+  cruise: Ship,
+  car: Car,
+  bus: Bus,
+  taxi: CarTaxiFront,
+  bicycle: Bike,
+  ferry: Sailboat,
+  transit: TramFront,
+  transport_other: Route,
+};
+
+function cleanEndpointName(name: string): string {
+  return name.replace(/\s*\([^)]*\)/g, '').trim();
+}
+
+function reservationEndpointElement(type: AmapTransportType, title: string, label: string | null): HTMLButtonElement {
+  const Icon = RESERVATION_ICONS[type];
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.title = title;
+  element.setAttribute('aria-label', title);
+  element.style.cssText = [
+    'display:inline-flex',
+    'align-items:center',
+    'justify-content:center',
+    'gap:4px',
+    'min-width:28px',
+    'height:28px',
+    'padding:0 8px',
+    'border-radius:999px',
+    'border:2px solid #fff',
+    'background:#3b82f6',
+    'box-shadow:0 2px 7px rgba(0,0,0,.28)',
+    'color:#fff',
+    'font:600 11px/1 var(--font-system)',
+    'white-space:nowrap',
+    'cursor:pointer',
+  ].join(';');
+  const icon = document.createElement('span');
+  icon.style.cssText = 'display:inline-flex;align-items:center;pointer-events:none';
+  icon.innerHTML = renderToStaticMarkup(createElement(Icon, { size: 14, color: 'white', strokeWidth: 2.5 }));
+  element.appendChild(icon);
+  if (label) {
+    const text = document.createElement('span');
+    text.textContent = label;
+    text.style.pointerEvents = 'none';
+    element.appendChild(text);
+  }
+  return element;
 }
 
 function validPlace(place: Place): place is Place & { lat: number; lng: number } {
@@ -149,6 +212,10 @@ export const MapViewAmap = memo(function MapViewAmap({
   rightWidth = 0,
   hasInspector = false,
   hasDayDetail = false,
+  reservations = [],
+  visibleConnectionIds = [],
+  showTransitRoutes = true,
+  onReservationClick,
   pois = [],
   onPoiClick,
   onViewportChange,
@@ -161,16 +228,40 @@ export const MapViewAmap = memo(function MapViewAmap({
   const placeMarkersRef = useRef<AMap.Marker[]>([]);
   const poiMarkersRef = useRef<AMap.Marker[]>([]);
   const pathOverlaysRef = useRef<AMap.Polyline[]>([]);
+  const reservationMarkersRef = useRef<AMap.Marker[]>([]);
+  const reservationPathsRef = useRef<AMap.Polyline[]>([]);
   const locationMarkerRef = useRef<AMap.Marker | null>(null);
   const locationAccuracyRef = useRef<AMap.Circle | null>(null);
   const locationCenteredRef = useRef(false);
-  const callbacksRef = useRef({ onMarkerClick, onMapClick, onMapContextMenu, onViewportChange, onMapReady });
-  callbacksRef.current = { onMarkerClick, onMapClick, onMapContextMenu, onViewportChange, onMapReady };
+  const callbacksRef = useRef({
+    onMarkerClick,
+    onMapClick,
+    onMapContextMenu,
+    onViewportChange,
+    onMapReady,
+    onReservationClick,
+  });
+  callbacksRef.current = {
+    onMarkerClick,
+    onMapClick,
+    onMapContextMenu,
+    onViewportChange,
+    onMapReady,
+    onReservationClick,
+  };
   const initialCenterRef = useRef(center);
   const initialZoomRef = useRef(zoom);
   const [centerLat, centerLng] = center;
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const showEndpointLabels = useSettingsStore((state) => state.settings.map_booking_labels === true);
+  const visibleReservations = useMemo(() => {
+    const visibleIds = new Set(visibleConnectionIds);
+    return reservations.filter(
+      (reservation) => (reservation.type === 'transit' && showTransitRoutes) || visibleIds.has(reservation.id)
+    );
+  }, [reservations, showTransitRoutes, visibleConnectionIds]);
+  const transportRoutes = useTransportRoutes(visibleReservations);
   const {
     position: userPosition,
     mode: trackingMode,
@@ -310,6 +401,8 @@ export const MapViewAmap = memo(function MapViewAmap({
       placeMarkersRef.current = [];
       poiMarkersRef.current = [];
       pathOverlaysRef.current = [];
+      reservationMarkersRef.current = [];
+      reservationPathsRef.current = [];
       locationMarkerRef.current = null;
       locationAccuracyRef.current = null;
       locationCenteredRef.current = false;
@@ -431,6 +524,65 @@ export const MapViewAmap = memo(function MapViewAmap({
       pathOverlaysRef.current = [];
     };
   }, [route, places, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const AMapNs = namespaceRef.current;
+    if (!map || !AMapNs || !ready) return;
+
+    if (reservationMarkersRef.current.length) map.remove(reservationMarkersRef.current);
+    if (reservationPathsRef.current.length) map.remove(reservationPathsRef.current);
+
+    const markers: AMap.Marker[] = [];
+    const paths: AMap.Polyline[] = [];
+    const overlays = buildAmapReservationOverlays(visibleReservations, transportRoutes);
+
+    for (const overlay of overlays) {
+      for (const line of overlay.lines) {
+        paths.push(
+          new AMapNs.Polyline({
+            path: toAmapPath(line.path),
+            strokeColor: line.color,
+            strokeWeight: line.weight,
+            strokeOpacity: line.opacity,
+            strokeStyle: line.dashed ? 'dashed' : 'solid',
+            strokeDasharray: line.dashed ? [6, 6] : undefined,
+            lineJoin: 'round',
+            lineCap: 'round',
+            isOutline: line.outline,
+            outlineColor: '#ffffff',
+            borderWeight: line.outline ? 2 : 0,
+            zIndex: 300,
+          })
+        );
+      }
+
+      for (const endpoint of overlay.endpoints) {
+        const label = showEndpointLabels ? endpoint.code || cleanEndpointName(endpoint.name) : null;
+        const marker = new AMapNs.Marker({
+          position: toAmapPosition([endpoint.lat, endpoint.lng]),
+          content: reservationEndpointElement(overlay.type, `${endpoint.name} · ${overlay.title}`, label),
+          anchor: 'center',
+          title: endpoint.name,
+          zIndex: 500,
+        });
+        marker.on('click', () => callbacksRef.current.onReservationClick?.(overlay.id));
+        markers.push(marker);
+      }
+    }
+
+    reservationMarkersRef.current = markers;
+    reservationPathsRef.current = paths;
+    if (paths.length) map.add(paths);
+    if (markers.length) map.add(markers);
+
+    return () => {
+      if (reservationMarkersRef.current.length) map.remove(reservationMarkersRef.current);
+      if (reservationPathsRef.current.length) map.remove(reservationPathsRef.current);
+      reservationMarkersRef.current = [];
+      reservationPathsRef.current = [];
+    };
+  }, [ready, showEndpointLabels, transportRoutes, visibleReservations]);
 
   useEffect(() => {
     const map = mapRef.current;

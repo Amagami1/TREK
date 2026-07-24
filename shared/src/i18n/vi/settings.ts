@@ -481,6 +481,9 @@ const settings: TranslationStrings = {
   'settings.offline.banner.syncing': 'Đang đồng bộ hóa {count}…',
   'settings.offline.banner.failed': 'Đồng bộ hóa không thành công: {count}',
   'settings.offline.banner.conflicts': 'Xung đột: {count}',
+  'settings.offline.banner.serverUnavailable': 'Server unreachable · using cached data',
+  'settings.offline.banner.proxyWall': 'Sign-in gateway is blocking TREK',
+  'settings.offline.banner.slow': 'Weak network · cached data stays available',
 };
 
 export default settings;

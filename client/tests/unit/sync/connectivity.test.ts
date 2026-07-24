@@ -1,7 +1,11 @@
 // FE-SYNC-CONNECTIVITY: probeNow must tell a genuine offline (network error —
 // never tear down the SW) apart from an edge-proxy auth wall (#1346).
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { probeNow } from '../../../src/sync/connectivity'
+import {
+  _resetConnectivity,
+  getConnectivitySnapshot,
+  probeNow,
+} from '../../../src/sync/connectivity'
 
 function setOnline(v: boolean): void {
   Object.defineProperty(navigator, 'onLine', { value: v, configurable: true })
@@ -12,9 +16,14 @@ function fetchReturns(res: Partial<Response>): void {
 }
 
 afterEach(() => {
+  _resetConnectivity()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   setOnline(true)
+  Object.defineProperty(navigator, 'connection', {
+    value: undefined,
+    configurable: true,
+  })
 })
 
 describe('FE-SYNC-CONNECTIVITY: probeNow offline vs proxy-wall (#1346)', () => {
@@ -33,6 +42,7 @@ describe('FE-SYNC-CONNECTIVITY: probeNow offline vs proxy-wall (#1346)', () => {
     setOnline(true)
     fetchReturns({ type: 'basic', ok: true, headers: new Headers({ 'content-type': 'application/json' }) })
     expect(await probeNow()).toBe('online')
+    expect(getConnectivitySnapshot().quality).toBe('online')
   })
 
   it('FE-SYNC-CONNECTIVITY-004: cross-origin auth redirect (CF Access) → "proxy-wall"', async () => {
@@ -51,5 +61,16 @@ describe('FE-SYNC-CONNECTIVITY: probeNow offline vs proxy-wall (#1346)', () => {
     setOnline(true)
     fetchReturns({ type: 'basic', ok: false, headers: new Headers({ 'content-type': 'text/html' }) })
     expect(await probeNow()).toBe('proxy-wall')
+  })
+
+  it('FE-SYNC-CONNECTIVITY-007: 2g network → online with slow quality', async () => {
+    Object.defineProperty(navigator, 'connection', {
+      value: { effectiveType: '2g', saveData: false },
+      configurable: true,
+    })
+    fetchReturns({ type: 'basic', ok: true, headers: new Headers({ 'content-type': 'application/json' }) })
+
+    expect(await probeNow()).toBe('online')
+    expect(getConnectivitySnapshot().quality).toBe('slow')
   })
 })

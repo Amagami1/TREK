@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildPlace } from '../../../tests/helpers/factories';
+import { buildPlace, buildReservation } from '../../../tests/helpers/factories';
 import { render, waitFor } from '../../../tests/helpers/render';
 
 const amapMock = vi.hoisted(() => {
@@ -229,6 +229,101 @@ describe('MapViewAmap', () => {
     const path = amapMock.polylines[0].options.path;
     expect(path[0][0]).toBeGreaterThan(116.4);
     expect(path[0][1]).toBeGreaterThan(39.91);
+  });
+
+  it('draws visible transport reservations and opens their detail from an endpoint', async () => {
+    const onReservationClick = vi.fn();
+    const reservation = buildReservation({
+      id: 77,
+      type: 'train',
+      title: 'G1 北京南 → 上海虹桥',
+      endpoints: [
+        {
+          role: 'from',
+          sequence: 0,
+          name: '北京南站',
+          code: 'BJN',
+          lat: 39.8652,
+          lng: 116.3789,
+          timezone: 'Asia/Shanghai',
+          local_time: '07:00',
+          local_date: '2026-08-01',
+        },
+        {
+          role: 'to',
+          sequence: 1,
+          name: '上海虹桥站',
+          code: 'AOH',
+          lat: 31.1967,
+          lng: 121.327,
+          timezone: 'Asia/Shanghai',
+          local_time: '11:30',
+          local_date: '2026-08-01',
+        },
+      ],
+    });
+
+    render(
+      <MapViewAmap
+        jsApiKey="public-browser-key"
+        serviceHost="/api/maps/amap-service/_AMapService"
+        reservations={[reservation]}
+        visibleConnectionIds={[77]}
+        onReservationClick={onReservationClick}
+      />
+    );
+
+    await waitFor(() => expect(amapMock.polylines).toHaveLength(1));
+    expect(amapMock.markers).toHaveLength(2);
+    expect(amapMock.polylines[0].options.path[0][0]).toBeGreaterThan(116.38);
+    expect(amapMock.markers[0].options.content).toHaveAttribute('aria-label', '北京南站 · G1 北京南 → 上海虹桥');
+
+    amapMock.markers[0].emit('click');
+    expect(onReservationClick).toHaveBeenCalledWith(77);
+  });
+
+  it('does not draw a transport reservation until its connection is enabled', async () => {
+    const reservation = buildReservation({
+      id: 78,
+      type: 'flight',
+      endpoints: [
+        {
+          role: 'from',
+          sequence: 0,
+          name: '北京首都',
+          code: 'PEK',
+          lat: 40.0799,
+          lng: 116.6031,
+          timezone: null,
+          local_time: null,
+          local_date: null,
+        },
+        {
+          role: 'to',
+          sequence: 1,
+          name: '上海虹桥',
+          code: 'SHA',
+          lat: 31.1979,
+          lng: 121.3363,
+          timezone: null,
+          local_time: null,
+          local_date: null,
+        },
+      ],
+    });
+
+    render(
+      <MapViewAmap
+        jsApiKey="public-browser-key"
+        serviceHost="/api/maps/amap-service/_AMapService"
+        reservations={[reservation]}
+        visibleConnectionIds={[]}
+      />
+    );
+
+    await waitFor(() => expect(amapMock.maps).toHaveLength(1));
+    expect(amapMock.polylines).toHaveLength(0);
+    expect(amapMock.markers).toHaveLength(0);
   });
 
   it('shows and follows the live mobile location using converted AMap coordinates', async () => {

@@ -2,6 +2,60 @@
 
 此文件记录个人化改造的决策与验证，不替代上游版本发布日志。新记录按时间倒序追加，并与对应代码放在同一次提交中。
 
+## 2026-07-25 — v3.6.0 高德交通叠层与旅中弱网/离线
+
+目标：
+
+- 让高德底图补齐其他地图已有的交通预订可视化和详情入口。
+- 在手机网络仍显示在线、但 TREK 服务不可达或链路很慢时给出准确状态。
+- 让与预订关联的票据和二维码图片可以在断网后继续查看。
+
+已改动：
+
+- 待发布草稿 PR，分支为 `agent/v3.6.0`，基线为 PR #10。
+- 高德地图新增航班、火车、邮轮、汽车、公交、出租车、骑行、轮渡、公共交通和其他交通叠层。
+- 交通预订遵循侧栏可见开关；公共交通跟随日路线开关，端点可打开预订详情。
+- 道路类优先使用现有实时路线几何，公共交通绘制保存的步行/乘车分段，跨境类型使用大圆线，其余失败时回退端点直线。
+- 预订端点图标支持可选站点标签；所有线和标记都在高德画布边界从 WGS-84 转为 GCJ-02。
+- 健康探测新增可订阅快照，记录服务状态、请求耗时和连接质量；2G、slow-2G、省流量模式或健康请求超过 1 秒时标记弱网。
+- 全局状态条区分浏览器离线、服务不可达、边缘代理认证、弱网、同步失败和冲突。
+- 离线同步缓存预订关联的图片票据/二维码；普通旅行照片保持按需加载，所有视频继续排除。
+- 22 个语言包同步新增三种连接状态提示；根包、三端工作区和 Helm Chart 升级到 `3.6.0`。
+
+验证：
+
+- 三端 TypeScript 类型检查通过。
+- 高德预订叠层、连接状态和票据缓存定向回归 34/34 通过。
+- 地图三渲染器、自动选择、完整行程规划页和离线数据库扩展回归 119/119 通过。
+- 语言文件/键严格一致，简体中文审计通过；变更文件 ESLint 为 0 错误。
+- 项目归属检查通过。
+- 完整生产构建通过，PWA 生成 114 个预缓存条目；高德地图保持独立按需块。
+- 中国区基线通过：服务端 89/89、客户端离线数据库 23/23。
+- 真实高德地点服务复验通过：搜索 20 条、补全 5 条、故宫评分 4.9、逆地理成功。
+- 本轮高德路线复验受运行环境出口抖动影响，有限重试均返回无业务错误码的 502/超时；v3.5.0 的四模式真实结果与本轮路线单元/集成回归继续有效，本次未把环境失败误记为通过。
+
+实际执行：
+
+```bash
+npm run typecheck --workspace=shared
+npm run typecheck --workspace=server
+npm run typecheck --workspace=client
+npm run test --workspace=client -- src/components/Map/MapViewAmap.test.tsx src/components/Map/reservationsAmap.test.ts src/components/Layout/OfflineBanner.test.tsx tests/unit/sync/connectivity.test.ts tests/unit/sync/tripSyncManager.test.ts
+npm run test --workspace=client -- src/components/Map/MapView.test.tsx src/components/Map/MapViewAmap.test.tsx src/components/Map/MapViewAuto.test.tsx src/components/Map/MapViewGL.test.tsx src/components/Map/reservationsMapbox.test.ts src/pages/TripPlannerPage.test.tsx tests/unit/db/offlineDb.test.ts
+npm run i18n:parity:strict --workspace=shared
+npm run i18n:zh-audit --workspace=shared
+npm run check:identity
+npm run build
+npm run verify:cn-baseline
+npm run verify:amap-live
+```
+
+下一步：
+
+- 使用 Android/iOS 真机验证弱网、TREK 服务中断、票据/二维码离线查看和交通叠层触控。
+- 补充 JS API Key、安全密钥和域名白名单后完成高德浏览器真实验收。
+- 继续扩展旅中离线数据，并在手机端核心路径完成后进入个人品牌与视觉系统阶段。
+
 ## 2026-07-25 — v3.5.0 手机端与 PWA 首轮核心路径
 
 目标：

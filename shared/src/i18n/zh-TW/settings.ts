@@ -450,6 +450,9 @@ const settings: TranslationStrings = {
   'settings.offline.banner.syncing': '正在同步 {count} 筆…',
   'settings.offline.banner.failed': '同步失敗：{count}',
   'settings.offline.banner.conflicts': '衝突：{count}',
+  'settings.offline.banner.serverUnavailable': '伺服器暫時無法連線 · 正在使用快取資料',
+  'settings.offline.banner.proxyWall': '登入閘道阻擋了 TREK 連線',
+  'settings.offline.banner.slow': '網路較弱 · 快取資料仍可使用',
 };
 
 export default settings;
