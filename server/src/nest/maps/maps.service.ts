@@ -4,6 +4,8 @@ import { DatabaseService } from '../database/database.service';
 import { AmapSecurityProxyService, type AmapProxyResponse } from './amap-security-proxy.service';
 import { GlobalMapProvider } from './providers/global-map.provider';
 import { MapProviderRegistry } from './providers/map-provider.registry';
+import { OsrmRoutingProvider } from './routing/osrm-routing.provider';
+import { RoutingProviderRegistry } from './routing/routing-provider.registry';
 import { Injectable } from '@nestjs/common';
 import type {
   MapsSearchResult,
@@ -12,6 +14,8 @@ import type {
   MapsPlacePhotoResult,
   MapsReverseResult,
   MapsResolveUrlResult,
+  MapsRouteRequest,
+  MapsRouteResult,
 } from '@trek/shared';
 
 type LocationBias = { low: { lat: number; lng: number }; high: { lat: number; lng: number } };
@@ -29,13 +33,16 @@ type LocationBias = { low: { lat: number; lng: number }; high: { lat: number; ln
 @Injectable()
 export class MapsService {
   private readonly providerRegistry: MapProviderRegistry;
+  private readonly routingRegistry: RoutingProviderRegistry;
 
   constructor(
     private readonly database: DatabaseService,
     providerRegistry?: MapProviderRegistry,
+    routingRegistry?: RoutingProviderRegistry,
     private readonly amapSecurityProxy: AmapSecurityProxyService = new AmapSecurityProxyService(),
   ) {
     this.providerRegistry = providerRegistry ?? new MapProviderRegistry(new GlobalMapProvider());
+    this.routingRegistry = routingRegistry ?? new RoutingProviderRegistry(new OsrmRoutingProvider());
   }
 
   private isSettingDisabled(key: string): boolean {
@@ -103,6 +110,19 @@ export class MapsService {
 
   resolveUrl(url: string): Promise<MapsResolveUrlResult> {
     return resolveGoogleMapsUrl(url) as Promise<MapsResolveUrlResult>;
+  }
+
+  async route(input: MapsRouteRequest): Promise<MapsRouteResult> {
+    const primary = this.routingRegistry.configured();
+    try {
+      return await primary.route(input);
+    } catch (error) {
+      const status = (error as { status?: number } | null)?.status ?? 500;
+      const fallback = this.routingRegistry.fallback(primary);
+      if (!fallback || input.profile === 'transit' || status < 429) throw error;
+      const result = await fallback.route(input);
+      return { ...result, fallback: true };
+    }
   }
 
   proxyAmapJsApi(path: string, originalUrl: string): Promise<AmapProxyResponse> {

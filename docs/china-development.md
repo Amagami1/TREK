@@ -77,6 +77,26 @@ npm run verify:amap-live
 
 该命令会构建共享包和服务端，然后通过实际 Provider 验证关键词搜索、自动补全、地点详情和逆地理编码。它会消耗少量高德 API 配额，只应在明确需要真实服务验收时运行。
 
+## 国内路线 Provider
+
+服务端路线接口统一为 `POST /api/maps/route`，请求和响应坐标均为 WGS-84。支持 `driving`、`walking`、`cycling` 和 `transit` 四种模式；高德 Provider 只在调用官方接口时转换为 GCJ-02，返回的路线几何立即转回 WGS-84。
+
+```dotenv
+TREK_ROUTING_PROVIDER=amap
+```
+
+如果未设置 `TREK_ROUTING_PROVIDER`，地图 Provider 为 `amap` 时路线也自动使用高德，否则使用 OSRM。高德路线优先调用路线规划 2.0 v5，权限不足时分别降级到驾车/步行/公交 v3 和骑行 v4。驾车与公交结果缓存 10 分钟，步行与骑行缓存 24 小时；相同请求会复用进行中的调用。
+
+高德不可达、额度不足或配置错误时，驾车、步行和骑行由服务端降级到 FOSSGIS OSRM；客户端在 TREK 服务端本身不可达时还有一次同模式 OSRM 回退。公交不使用 OSRM，因为 OSRM 不提供公共交通规划，错误会明确返回给界面。
+
+配置 Web 服务 Key 后可运行四模式真实验收：
+
+```bash
+npm run verify:amap-routing-live
+```
+
+该命令构建共享包和服务端，通过实际 `AmapRoutingProvider` 验证北京两点间的驾车、步行、骑行和公交距离、时长、分段及可绘制几何，输出不包含 Key。
+
 ## 高德 JS API 底图
 
 高德底图使用独立的“Web 端（JS API）”Key 和安全密钥，不能复用 `AMAP_WEB_SERVICE_KEY`：
@@ -126,6 +146,7 @@ server/.env
 TREK_REGION=cn
 TREK_MAPS_PROVIDER=amap
 TREK_MAP_RENDERER=amap
+TREK_ROUTING_PROVIDER=amap
 AMAP_WEB_SERVICE_KEY=<你的 Web 服务 API Key>
 AMAP_JS_API_KEY=<你的 JS API Key>
 AMAP_JS_API_SECURITY_CODE=<你的 JS API 安全密钥>

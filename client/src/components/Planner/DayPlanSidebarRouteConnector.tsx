@@ -1,17 +1,24 @@
-import { Car, Footprints, Hotel } from 'lucide-react'
+import type { RouteProfile } from '@trek/shared'
+import { Bike, Bus, Car, Footprints, Hotel } from 'lucide-react'
 import type { RouteSegment } from '../../types'
 
+function routeIcon(profile: RouteProfile) {
+  if (profile === 'walking') return Footprints
+  if (profile === 'cycling') return Bike
+  if (profile === 'transit') return Bus
+  return Car
+}
+
 /** Slim travel-time connector shown between two consecutive located stops in a day. */
-export function RouteConnector({ seg, profile }: { seg: RouteSegment; profile: 'driving' | 'walking' }) {
-  const driving = profile === 'driving'
-  const Icon = driving ? Car : Footprints
+export function RouteConnector({ seg, profile }: { seg: RouteSegment; profile: RouteProfile }) {
+  const Icon = routeIcon(profile)
   const line = { flex: 1, height: 1, minHeight: 1, alignSelf: 'center', background: 'var(--border-primary)' }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 14px', fontSize: 'calc(10.5px * var(--fs-scale-caption, 1))', color: 'var(--text-faint)', lineHeight: 1.2 }}>
       <div style={line} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
         <Icon size={11} strokeWidth={2} />
-        <span>{seg.durationText ?? (driving ? seg.drivingText : seg.walkingText)}</span>
+        <span>{seg.durationText ?? (profile === 'walking' ? seg.walkingText : seg.drivingText)}</span>
         <span style={{ opacity: 0.4 }}>·</span>
         <span>{seg.distanceText}</span>
       </div>
@@ -33,12 +40,11 @@ export function HotelRouteConnector({
   placement,
 }: {
   seg: RouteSegment
-  profile: 'driving' | 'walking'
+  profile: RouteProfile
   name: string
   placement: 'top' | 'bottom'
 }) {
-  const driving = profile === 'driving'
-  const Icon = driving ? Car : Footprints
+  const Icon = routeIcon(profile)
   const line = { flex: 1, height: 1, minHeight: 1, alignSelf: 'center', background: 'var(--border-primary)' }
   const hotelRow = (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '0 14px', minWidth: 0 }}>
@@ -53,7 +59,7 @@ export function HotelRouteConnector({
       <div style={line} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
         <Icon size={11} strokeWidth={2} />
-        <span>{seg.durationText ?? (driving ? seg.drivingText : seg.walkingText)}</span>
+        <span>{seg.durationText ?? (profile === 'walking' ? seg.walkingText : seg.drivingText)}</span>
         <span style={{ opacity: 0.4 }}>·</span>
         <span>{seg.distanceText}</span>
       </div>

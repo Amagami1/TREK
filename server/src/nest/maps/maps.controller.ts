@@ -21,8 +21,11 @@ import type {
   MapsPlacePhotoResult,
   MapsResolveUrlResult,
   MapsReverseResult,
+  MapsRouteRequest,
+  MapsRouteResult,
   MapsSearchResult,
 } from '@trek/shared';
+import { mapsRouteRequestSchema } from '@trek/shared';
 
 import type { Request, Response } from 'express';
 import { createReadStream } from 'node:fs';
@@ -211,6 +214,25 @@ export class MapsController {
     } catch {
       // The legacy route swallows reverse-geocode failures into an empty result.
       return { name: null, address: null };
+    }
+  }
+
+  @Post('route')
+  @HttpCode(200)
+  async route(@Body() body: unknown): Promise<MapsRouteResult> {
+    const parsed = mapsRouteRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new HttpException(
+        {
+          error: 'A route requires 2–18 valid WGS-84 waypoints and a supported profile',
+        },
+        400,
+      );
+    }
+    try {
+      return await this.maps.route(parsed.data as MapsRouteRequest);
+    } catch (err: unknown) {
+      throw toHttpException(err, 'Route could not be calculated', 502);
     }
   }
 
