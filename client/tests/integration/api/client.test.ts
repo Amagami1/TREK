@@ -906,6 +906,44 @@ describe('API namespace smoke tests', () => {
 });
 
 describe('mapsApi', () => {
+  it('FE-MAPS-005: mapsApi.route posts the shared route contract', async () => {
+    let capturedBody: unknown;
+    server.use(
+      http.post('/api/maps/route', async ({ request }) => {
+        capturedBody = await request.json();
+        return HttpResponse.json({
+          coordinates: [
+            [39.9163, 116.3972],
+            [39.9087, 116.3975],
+          ],
+          distance: 1200,
+          duration: 900,
+          legs: [
+            {
+              from: [39.9163, 116.3972],
+              to: [39.9087, 116.3975],
+              distance: 1200,
+              duration: 900,
+            },
+          ],
+          source: 'amap',
+        });
+      })
+    );
+
+    const request = {
+      waypoints: [
+        { lat: 39.9163, lng: 116.3972 },
+        { lat: 39.9087, lng: 116.3975 },
+      ],
+      profile: 'transit' as const,
+    };
+    const result = await mapsApi.route(request);
+
+    expect(capturedBody).toEqual(request);
+    expect(result).toMatchObject({ distance: 1200, duration: 900, source: 'amap' });
+  });
+
   it('FE-MAPS-001: mapsApi.autocomplete sends input, lang, and locationBias', async () => {
     let capturedBody: any = null;
 

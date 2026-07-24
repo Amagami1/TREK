@@ -1924,4 +1924,37 @@ describe('DayPlanSidebar', () => {
     expect(await screen.findByText('1000 m')).toBeInTheDocument()
     expect(await screen.findByText('2000 m')).toBeInTheDocument()
   })
+
+  it('FE-PLANNER-DAYPLAN-106: route tools expose all four domestic travel profiles', async () => {
+    const user = userEvent.setup()
+    const onSetRouteProfile = vi.fn()
+    const places = [
+      buildPlace({ id: 1, name: 'A', lat: 39.9163, lng: 116.3972 }),
+      buildPlace({ id: 2, name: 'B', lat: 39.9087, lng: 116.3975 }),
+    ]
+    const day = buildDay({ id: 10, date: '2025-06-01', title: 'Beijing' })
+    const assigns = {
+      '10': [
+        buildAssignment({ id: 1, day_id: 10, order_index: 0, place: places[0] }),
+        buildAssignment({ id: 2, day_id: 10, order_index: 1, place: places[1] }),
+      ],
+    }
+
+    render(<DayPlanSidebar {...makeDefaultProps({
+      days: [day],
+      places,
+      assignments: assigns,
+      selectedDayId: null,
+      showRouteToolsWhenExpanded: true,
+      routeProfile: 'driving',
+      onSetRouteProfile,
+    })} />)
+
+    expect(screen.getByRole('button', { name: 'Car' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Walking' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bicycle' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Public transit' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Bicycle' }))
+    expect(onSetRouteProfile).toHaveBeenCalledWith('cycling')
+  })
 })

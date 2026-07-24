@@ -1,8 +1,8 @@
+import type { RouteProfile } from '@trek/shared'
+import { mapsApi } from '../../api/client'
 import { useSettingsStore } from '../../store/settingsStore'
 import type { DistanceUnit, RouteResult, RouteSegment, RouteWithLegs, Waypoint, RouteAnchors } from '../../types'
 import { formatDistance } from '../../utils/units'
-
-const OSRM_BASE = 'https://router.project-osrm.org/route/v1'
 
 // FOSSGIS hosts OSRM with real per-profile routing (car/foot/bike) — the
 // project-osrm.org demo is car-only (it ignores the profile in the URL). Use
@@ -18,45 +18,26 @@ const OSRM_PROFILE_BASE: Record<'driving' | 'walking' | 'cycling', string> = {
 const routeCache = new Map<string, RouteWithLegs>()
 const ROUTE_CACHE_MAX = 200
 
-/** Fetches a full route via OSRM and returns coordinates, distance, and duration estimates for driving/walking. */
+/** Clears memoized routes after routing configuration or test fixtures change. */
+export function clearRouteCache(): void {
+  routeCache.clear()
+}
+
+/** Fetches a full route through TREK's routing provider and returns normalized WGS-84 geometry and metrics. */
 export async function calculateRoute(
   waypoints: Waypoint[],
-  profile: 'driving' | 'walking' | 'cycling' = 'driving',
+  profile: RouteProfile = 'driving',
   { signal }: { signal?: AbortSignal } = {}
 ): Promise<RouteResult> {
   if (!waypoints || waypoints.length < 2) {
     throw new Error('At least 2 waypoints required')
   }
 
-  const coords = waypoints.map((p) => `${p.lng},${p.lat}`).join(';')
-  const url = `${OSRM_BASE}/${profile}/${coords}?overview=full&geometries=geojson&steps=false`
-
-  const response = await fetch(url, { signal })
-  if (!response.ok) {
-    throw new Error('Route could not be calculated')
-  }
-
-  const data = await response.json()
-
-  if (data.code !== 'Ok' || !data.routes || data.routes.length === 0) {
-    throw new Error('No route found')
-  }
-
-  const route = data.routes[0]
-  const coordinates: [number, number][] = route.geometry.coordinates.map(([lng, lat]: [number, number]) => [lat, lng])
-
-  const distance: number = route.distance
-  let duration: number
-  if (profile === 'walking') {
-    duration = distance / (5000 / 3600)
-  } else if (profile === 'cycling') {
-    duration = distance / (15000 / 3600)
-  } else {
-    duration = route.duration
-  }
+  const route = await calculateRouteWithLegs(waypoints, { signal, profile })
+  const { coordinates, distance, duration } = route
 
   const walkingDuration = distance / (5000 / 3600)
-  const drivingDuration: number = route.duration
+  const drivingDuration = profile === 'driving' ? duration : distance / (40_000 / 3600)
 
   return {
     coordinates,
@@ -192,48 +173,24 @@ export function optimizeRoute<T extends Waypoint>(places: T[], anchors: RouteAnc
   return order
 }
 
-/** Fetches per-leg distance/duration from OSRM and returns segment metadata (midpoints, walking/driving times). */
+/** Fetches per-leg distance/duration and returns segment metadata for the planner connectors. */
 export async function calculateSegments(
   waypoints: Waypoint[],
   { signal }: { signal?: AbortSignal } = {}
 ): Promise<RouteSegment[]> {
   if (!waypoints || waypoints.length < 2) return []
-
-  const coords = waypoints.map((p) => `${p.lng},${p.lat}`).join(';')
-  const url = `${OSRM_BASE}/driving/${coords}?overview=false&geometries=geojson&steps=false&annotations=distance,duration`
-
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error('Route could not be calculated')
-
-  const data = await response.json()
-  if (data.code !== 'Ok' || !data.routes?.[0]) throw new Error('No route found')
-
-  const legs = data.routes[0].legs
-  return legs.map((leg: { distance: number; duration: number }, i: number): RouteSegment => {
-    const from: [number, number] = [waypoints[i].lat, waypoints[i].lng]
-    const to: [number, number] = [waypoints[i + 1].lat, waypoints[i + 1].lng]
-    const mid: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
-    const walkingDuration = leg.distance / (5000 / 3600)
-    return {
-      mid, from, to,
-      distance: leg.distance,
-      duration: leg.duration,
-      walkingText: formatDuration(walkingDuration),
-      drivingText: formatDuration(leg.duration),
-      distanceText: formatRouteDistance(leg.distance),
-    }
-  })
+  return (await calculateRouteWithLegs(waypoints, { signal, profile: 'driving' })).legs
 }
 
 /**
- * One OSRM call per waypoint-run that returns BOTH the real road geometry (for the
+ * One provider call per waypoint-run that returns BOTH the real road geometry (for the
  * map) and per-leg distance/duration (for the sidebar connectors). Results are cached
- * by the exact waypoint list. Throws on OSRM failure so callers can fall back to a
- * straight line.
+ * by the exact waypoint list. Non-transit requests retain a direct OSRM fallback when
+ * the TREK server is unreachable.
  */
 export async function calculateRouteWithLegs(
   waypoints: Waypoint[],
-  { signal, profile = 'driving' }: { signal?: AbortSignal; profile?: 'driving' | 'walking' | 'cycling' } = {}
+  { signal, profile = 'driving' }: { signal?: AbortSignal; profile?: RouteProfile } = {}
 ): Promise<RouteWithLegs> {
   if (!waypoints || waypoints.length < 2) {
     return { coordinates: [], distance: 0, duration: 0, legs: [] }
@@ -246,42 +203,78 @@ export async function calculateRouteWithLegs(
   const cached = routeCache.get(cacheKey)
   if (cached) return cached
 
-  const url = `${OSRM_PROFILE_BASE[profile]}/${coords}?overview=full&geometries=geojson&annotations=distance,duration`
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error('Route could not be calculated')
+  let raw: {
+    coordinates: [number, number][]
+    distance: number
+    duration: number
+    legs: { from: [number, number]; to: [number, number]; distance: number; duration: number }[]
+  }
+  try {
+    raw = await mapsApi.route({ waypoints, profile }, signal)
+  } catch (error) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    if (profile === 'transit') throw error
+    raw = await calculateOsrmFallback(waypoints, profile, signal)
+  }
 
-  const data = await response.json()
-  if (data.code !== 'Ok' || !data.routes?.[0]) throw new Error('No route found')
-
-  const route = data.routes[0]
-  const coordinates: [number, number][] = route.geometry.coordinates.map(
-    ([lng, lat]: [number, number]) => [lat, lng]
-  )
-  const legs: RouteSegment[] = (route.legs || []).map(
-    (leg: { distance: number; duration: number }, i: number): RouteSegment => {
-      const from: [number, number] = [waypoints[i].lat, waypoints[i].lng]
-      const to: [number, number] = [waypoints[i + 1].lat, waypoints[i + 1].lng]
-      const mid: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
-      const walkingDuration = leg.distance / (5000 / 3600)
-      return {
-        mid, from, to,
-        distance: leg.distance,
-        duration: leg.duration,
-        walkingText: formatDuration(walkingDuration),
-        drivingText: formatDuration(leg.duration),
-        distanceText: formatRouteDistance(leg.distance),
-        durationText: formatDuration(leg.duration),
-      }
+  const legs: RouteSegment[] = raw.legs.map((leg): RouteSegment => {
+    const mid: [number, number] = [(leg.from[0] + leg.to[0]) / 2, (leg.from[1] + leg.to[1]) / 2]
+    const walkingDuration = leg.distance / (5000 / 3600)
+    return {
+      mid,
+      from: leg.from,
+      to: leg.to,
+      distance: leg.distance,
+      duration: leg.duration,
+      walkingText: formatDuration(profile === 'walking' ? leg.duration : walkingDuration),
+      drivingText: formatDuration(leg.duration),
+      distanceText: formatRouteDistance(leg.distance),
+      durationText: formatDuration(leg.duration),
     }
-  )
+  })
 
-  const result: RouteWithLegs = { coordinates, distance: route.distance, duration: route.duration, legs }
+  const result: RouteWithLegs = {
+    coordinates: raw.coordinates,
+    distance: raw.distance,
+    duration: raw.duration,
+    legs,
+  }
   routeCache.set(cacheKey, result)
   if (routeCache.size > ROUTE_CACHE_MAX) {
     const oldest = routeCache.keys().next().value
     if (oldest !== undefined) routeCache.delete(oldest)
   }
   return result
+}
+
+async function calculateOsrmFallback(
+  waypoints: Waypoint[],
+  profile: Exclude<RouteProfile, 'transit'>,
+  signal?: AbortSignal,
+): Promise<{
+  coordinates: [number, number][]
+  distance: number
+  duration: number
+  legs: { from: [number, number]; to: [number, number]; distance: number; duration: number }[]
+}> {
+  const coords = waypoints.map((point) => `${point.lng},${point.lat}`).join(';')
+  const url = `${OSRM_PROFILE_BASE[profile]}/${coords}?overview=full&geometries=geojson&annotations=distance,duration`
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error('Route could not be calculated')
+  const data = await response.json()
+  if (data.code !== 'Ok' || !data.routes?.[0]) throw new Error('No route found')
+  const route = data.routes[0]
+  return {
+    coordinates: route.geometry.coordinates.map(([lng, lat]: [number, number]) => [lat, lng]),
+    distance: route.distance,
+    duration: route.duration,
+    legs: (route.legs ?? []).map((leg: { distance: number; duration: number }, index: number) => ({
+      from: [waypoints[index].lat, waypoints[index].lng] as [number, number],
+      to: [waypoints[index + 1].lat, waypoints[index + 1].lng] as [number, number],
+      distance: leg.distance,
+      duration: leg.duration,
+    })),
+  }
 }
 
 function getDistanceUnit(): DistanceUnit {

@@ -1,15 +1,19 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../../tests/helpers/msw/server'
 import {
   calculateRoute,
   calculateSegments,
+  clearRouteCache,
   optimizeRoute,
   generateGoogleMapsUrl,
   withHotelBookends,
 } from './RouteCalculator'
 
-const OSRM_BASE = 'https://router.project-osrm.org/route/v1'
+const OSRM_BASE = {
+  driving: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+  cycling: 'https://routing.openstreetmap.de/routed-bike/route/v1/bike',
+}
 
 const buildOsrmRouteResponse = (distance = 5000, duration = 360) => ({
   code: 'Ok',
@@ -26,6 +30,35 @@ const buildOsrmRouteResponse = (distance = 5000, duration = 360) => ({
 const wp1 = { lat: 48.8566, lng: 2.3522 }
 const wp2 = { lat: 48.8600, lng: 2.3600 }
 
+let apiDistance = 5000
+let apiDuration = 360
+
+beforeEach(() => {
+  clearRouteCache()
+  apiDistance = 5000
+  apiDuration = 360
+  server.use(
+    http.post('/api/maps/route', async ({ request }) => {
+      const body = await request.json() as {
+        waypoints: typeof wp1[]
+        profile: 'driving' | 'walking' | 'cycling' | 'transit'
+      }
+      return HttpResponse.json({
+        coordinates: body.waypoints.map(({ lat, lng }) => [lat, lng]),
+        distance: apiDistance,
+        duration: apiDuration,
+        legs: body.waypoints.slice(0, -1).map((point, index) => ({
+          from: [point.lat, point.lng],
+          to: [body.waypoints[index + 1].lat, body.waypoints[index + 1].lng],
+          distance: apiDistance,
+          duration: apiDuration,
+        })),
+        source: 'amap',
+      })
+    })
+  )
+})
+
 // ── calculateRoute ─────────────────────────────────────────────────────────────
 
 describe('calculateRoute', () => {
@@ -34,52 +67,34 @@ describe('calculateRoute', () => {
   })
 
   it('FE-COMP-ROUTECALCULATOR-002: returns parsed coordinates on success', async () => {
-    server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
-        HttpResponse.json(buildOsrmRouteResponse())
-      )
-    )
     const result = await calculateRoute([wp1, wp2])
     expect(result.coordinates).toEqual([[48.8566, 2.3522], [48.8600, 2.3600]])
   })
 
   it('FE-COMP-ROUTECALCULATOR-003: returns formatted distance text for >= 1000 m', async () => {
-    server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
-        HttpResponse.json(buildOsrmRouteResponse(1500, 360))
-      )
-    )
+    apiDistance = 1500
     const result = await calculateRoute([wp1, wp2])
     expect(result.distanceText).toBe('1.5 km')
   })
 
   it('FE-COMP-ROUTECALCULATOR-004: returns formatted distance in meters for short routes', async () => {
-    server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
-        HttpResponse.json(buildOsrmRouteResponse(800, 360))
-      )
-    )
+    apiDistance = 800
     const result = await calculateRoute([wp1, wp2])
     expect(result.distanceText).toBe('800 m')
   })
 
-  it('FE-COMP-ROUTECALCULATOR-005: walking profile overrides duration with distance-based calculation', async () => {
-    const distance = 5000
-    const osrmDuration = 999
-    server.use(
-      http.get(`${OSRM_BASE}/walking/:coords`, () =>
-        HttpResponse.json(buildOsrmRouteResponse(distance, osrmDuration))
-      )
-    )
+  it('FE-COMP-ROUTECALCULATOR-005: walking uses the provider duration', async () => {
+    apiDuration = 999
     const result = await calculateRoute([wp1, wp2], 'walking')
-    const expectedDuration = distance / (5000 / 3600)
-    expect(result.duration).toBeCloseTo(expectedDuration)
-    expect(result.duration).not.toBe(osrmDuration)
+    expect(result.duration).toBe(999)
   })
 
   it('FE-COMP-ROUTECALCULATOR-006: throws when OSRM returns non-ok HTTP status', async () => {
     server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
+      http.post('/api/maps/route', () =>
+        HttpResponse.json({ error: 'Upstream down' }, { status: 502 })
+      ),
+      http.get(`${OSRM_BASE.driving}/:coords`, () =>
         HttpResponse.json({}, { status: 500 })
       )
     )
@@ -88,7 +103,10 @@ describe('calculateRoute', () => {
 
   it('FE-COMP-ROUTECALCULATOR-007: throws when OSRM code is not Ok', async () => {
     server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
+      http.post('/api/maps/route', () =>
+        HttpResponse.json({ error: 'Upstream down' }, { status: 502 })
+      ),
+      http.get(`${OSRM_BASE.driving}/:coords`, () =>
         HttpResponse.json({ code: 'NoRoute', routes: [] })
       )
     )
@@ -96,14 +114,44 @@ describe('calculateRoute', () => {
   })
 
   it('FE-COMP-ROUTECALCULATOR-008: respects AbortSignal', async () => {
-    server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
-        HttpResponse.json(buildOsrmRouteResponse())
-      )
-    )
     const controller = new AbortController()
     controller.abort()
     await expect(calculateRoute([wp1, wp2], 'driving', { signal: controller.signal })).rejects.toThrow()
+  })
+
+  it('FE-COMP-ROUTECALCULATOR-026: sends transit to the server without an OSRM fallback', async () => {
+    let profile: string | undefined
+    server.use(
+      http.post('/api/maps/route', async ({ request }) => {
+        profile = ((await request.json()) as { profile: string }).profile
+        return HttpResponse.json({
+          coordinates: [[wp1.lat, wp1.lng], [wp2.lat, wp2.lng]],
+          distance: 6200,
+          duration: 1200,
+          legs: [{ from: [wp1.lat, wp1.lng], to: [wp2.lat, wp2.lng], distance: 6200, duration: 1200 }],
+          source: 'amap',
+        })
+      })
+    )
+
+    const result = await calculateRoute([wp1, wp2], 'transit')
+    expect(profile).toBe('transit')
+    expect(result.duration).toBe(1200)
+  })
+
+  it('FE-COMP-ROUTECALCULATOR-027: falls back to profile-correct OSRM for non-transit failures', async () => {
+    server.use(
+      http.post('/api/maps/route', () =>
+        HttpResponse.json({ error: 'Route provider unavailable' }, { status: 503 })
+      ),
+      http.get(`${OSRM_BASE.cycling}/:coords`, () =>
+        HttpResponse.json(buildOsrmRouteResponse(4100, 900))
+      )
+    )
+
+    const result = await calculateRoute([wp1, wp2], 'cycling')
+    expect(result.distance).toBe(4100)
+    expect(result.duration).toBe(900)
   })
 })
 
@@ -116,18 +164,8 @@ describe('calculateSegments', () => {
   })
 
   it('FE-COMP-ROUTECALCULATOR-010: returns segment midpoints and travel times', async () => {
-    server.use(
-      http.get(`${OSRM_BASE}/driving/:coords`, () =>
-        HttpResponse.json({
-          code: 'Ok',
-          routes: [
-            {
-              legs: [{ distance: 1000, duration: 120 }],
-            },
-          ],
-        })
-      )
-    )
+    apiDistance = 1000
+    apiDuration = 120
     const result = await calculateSegments([wp1, wp2])
     expect(result).toHaveLength(1)
     const seg = result[0]

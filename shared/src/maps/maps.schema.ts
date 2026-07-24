@@ -16,6 +16,10 @@ import { z } from 'zod';
  */
 
 const latLng = z.object({ lat: z.number(), lng: z.number() });
+const boundedLatLng = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
 
 export const mapsSearchRequestSchema = z.object({
   query: z.string().min(1),
@@ -87,3 +91,36 @@ export const mapsResolveUrlResultSchema = z.object({
   google_ftid: z.string().nullable().optional(),
 });
 export type MapsResolveUrlResult = z.infer<typeof mapsResolveUrlResultSchema>;
+
+export const routeProfileSchema = z.enum(['driving', 'walking', 'cycling', 'transit']);
+export type RouteProfile = z.infer<typeof routeProfileSchema>;
+
+/**
+ * Vendor-neutral routing contract. Request and response coordinates are always
+ * WGS-84; providers such as AMap convert only at their HTTP boundary.
+ */
+export const mapsRouteRequestSchema = z.object({
+  waypoints: z.array(boundedLatLng).min(2).max(18),
+  profile: routeProfileSchema.default('driving'),
+});
+export type MapsRouteRequest = z.infer<typeof mapsRouteRequestSchema>;
+
+const routeCoordinateSchema = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]);
+
+export const mapsRouteLegSchema = z.object({
+  from: routeCoordinateSchema,
+  to: routeCoordinateSchema,
+  distance: z.number().nonnegative(),
+  duration: z.number().nonnegative(),
+});
+export type MapsRouteLeg = z.infer<typeof mapsRouteLegSchema>;
+
+export const mapsRouteResultSchema = z.object({
+  coordinates: z.array(routeCoordinateSchema).min(2),
+  distance: z.number().nonnegative(),
+  duration: z.number().nonnegative(),
+  legs: z.array(mapsRouteLegSchema),
+  source: z.string().min(1),
+  fallback: z.boolean().optional(),
+});
+export type MapsRouteResult = z.infer<typeof mapsRouteResultSchema>;

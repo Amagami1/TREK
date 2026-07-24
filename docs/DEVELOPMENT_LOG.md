@@ -2,6 +2,57 @@
 
 此文件记录个人化改造的决策与验证，不替代上游版本发布日志。新记录按时间倒序追加，并与对应代码放在同一次提交中。
 
+## 2026-07-24 — v3.4.0 国内路线规划
+
+目标：
+
+- 使用服务端 Provider 为中国大陆行程提供驾车、步行、骑行与公交路线。
+- 保持 TREK 的 WGS-84 数据边界，在高德请求/响应处集中完成 GCJ-02 转换。
+- 提供缓存、额度处理和可控回退，避免浏览器直接依赖单一外部路线服务。
+
+已改动：
+
+- 新增共享路线契约、服务端 `POST /api/maps/route`、路线 Provider 接口与注册表。
+- 新增高德路线 Provider：覆盖路线规划 2.0 v5，权限不足时降级到驾车/步行/公交 v3 与骑行 v4。
+- 公交路线通过逆地理编码解析起终点城市编码，并按步行、公交、铁路和出租车顺序合并几何。
+- 多途经点拆分为并行分段请求，再聚合距离、时长、分段和无重复接点的路线几何。
+- 驾车/公交采用 10 分钟缓存，步行/骑行采用 24 小时缓存；相同并发请求复用 Promise，失败不污染缓存。
+- 新增 OSRM Provider；高德额度、配置或上游故障时，非公交模式服务端回退到 FOSSGIS 对应 car/foot/bike 服务。
+- 客户端改为优先调用 TREK 路线 API，服务端不可达时保留同模式 OSRM 回退；公交错误不伪装为驾车路线。
+- 行程规划路线工具增加驾车、步行、骑行、公交四种模式，连接器使用对应图标与 Provider 时长。
+- 新增 `npm run verify:amap-routing-live`，真实验证四种模式且不输出 Key。
+- 根包、客户端、服务端、共享包和 Helm Chart 升级到 `3.4.0`。
+
+验证：
+
+- 真实高德四模式最终冒烟通过：驾车 4551 m / 1165 s、步行 4849 m / 3879 s、骑行 4767 m / 1754 s、公交 6512 m / 2945 s；均返回单段数据和 WGS-84 可绘制几何。
+- 共享路线契约、服务端高德/OSRM/注册表/Service/Controller 与客户端路线/API 定向回归通过：共享层 7/7、服务端 77/77、客户端 237/237。
+- 三端 TypeScript 类型检查通过。
+- 完整生产构建和中国区基线通过；基线包含服务端 89/89、客户端离线隔离 21/21、中文键一致性与中文审计。
+- 变更文件 ESLint 无错误，项目归属检查通过，差异与已跟踪文件中未发现本地高德 Key。
+- 真实地点服务复验通过：搜索 20 条、自动补全 5 条、故宫详情评分 4.9、逆地理编码成功。
+
+实际执行：
+
+```bash
+npm run test --workspace=shared -- src/maps/maps.schema.spec.ts
+npm run test --workspace=server -- tests/unit/nest/amap-routing.provider.test.ts tests/unit/nest/osrm-routing.provider.test.ts tests/unit/nest/routing-provider.registry.test.ts tests/unit/nest/maps.service.test.ts tests/unit/nest/maps.controller.test.ts
+npm run test --workspace=client -- src/components/Map/RouteCalculator.test.ts tests/integration/api/client.test.ts
+npm run typecheck --workspace=shared
+npm run typecheck --workspace=server
+npm run typecheck --workspace=client
+npm run build
+npm run verify:cn-baseline
+npm run check:identity
+npm run verify:amap-live
+npm run verify:amap-routing-live
+```
+
+下一步：
+
+- 补齐高德 JS API Key、安全密钥和域名白名单，完成 v3.3.0 底图真实浏览器验收。
+- 进入手机端与 PWA 阶段，优先处理窄屏路线工具、触控、弱网和离线核心路径。
+
 ## 2026-07-23 — v3.3.0 高德 JS API 底图
 
 目标：

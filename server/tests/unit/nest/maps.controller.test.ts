@@ -366,6 +366,56 @@ describe('MapsController (parity with the legacy /api/maps route)', () => {
     });
   });
 
+  describe('POST /route', () => {
+    const body = {
+      waypoints: [
+        { lat: 39.9163, lng: 116.3972 },
+        { lat: 39.9087, lng: 116.3975 },
+      ],
+      profile: 'walking',
+    };
+
+    it('validates and delegates a supported route request', async () => {
+      const result = {
+        coordinates: [
+          [39.9163, 116.3972],
+          [39.9087, 116.3975],
+        ],
+        distance: 1200,
+        duration: 900,
+        legs: [],
+        source: 'amap',
+      };
+      const route = vi.fn().mockResolvedValue(result);
+      await expect(makeController({ route }).route(body)).resolves.toEqual(result);
+      expect(route).toHaveBeenCalledWith(body);
+    });
+
+    it('rejects malformed waypoints and unsupported profiles', async () => {
+      const route = vi.fn();
+      expect(
+        await thrown(() =>
+          makeController({ route }).route({
+            waypoints: [{ lat: 91, lng: 116 }],
+            profile: 'flying',
+          }),
+        ),
+      ).toEqual({
+        status: 400,
+        body: { error: 'A route requires 2–18 valid WGS-84 waypoints and a supported profile' },
+      });
+      expect(route).not.toHaveBeenCalled();
+    });
+
+    it('maps provider errors to the public route response', async () => {
+      const route = vi.fn().mockRejectedValue(withError(429, 'AMap routing quota exceeded'));
+      expect(await thrown(() => makeController({ route }).route(body))).toEqual({
+        status: 429,
+        body: { error: 'AMap routing quota exceeded' },
+      });
+    });
+  });
+
   describe('GET /amap-service/_AMapService/*path', () => {
     function makeProxyRes() {
       const res = {

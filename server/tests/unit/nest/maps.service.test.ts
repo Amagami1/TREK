@@ -1,3 +1,9 @@
+import type { DatabaseService } from '../../../src/nest/database/database.service';
+import { MapsService } from '../../../src/nest/maps/maps.service';
+import type { RoutingProvider } from '../../../src/nest/maps/routing/routing-provider';
+import type { RoutingProviderRegistry } from '../../../src/nest/maps/routing/routing-provider.registry';
+import type { MapsRouteRequest, MapsRouteResult } from '@trek/shared';
+
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const { maps } = vi.hoisted(() => ({
@@ -17,9 +23,6 @@ vi.mock('../../../src/services/mapsService', () => maps);
 const { serveFilePath } = vi.hoisted(() => ({ serveFilePath: vi.fn() }));
 vi.mock('../../../src/services/placePhotoCache', () => ({ serveFilePath }));
 
-import { MapsService } from '../../../src/nest/maps/maps.service';
-import type { DatabaseService } from '../../../src/nest/database/database.service';
-
 /** A DatabaseService stub whose get() returns the row the test wants. */
 function makeDb(row?: { value: string }) {
   const get = vi.fn(() => row);
@@ -29,6 +32,42 @@ function makeDb(row?: { value: string }) {
 
 function svc(row?: { value: string }) {
   return new MapsService(makeDb(row).db);
+}
+
+function routeResult(source = 'amap'): MapsRouteResult {
+  return {
+    coordinates: [
+      [39.9, 116.4],
+      [39.91, 116.41],
+    ],
+    distance: 1500,
+    duration: 600,
+    legs: [
+      {
+        from: [39.9, 116.4],
+        to: [39.91, 116.41],
+        distance: 1500,
+        duration: 600,
+      },
+    ],
+    source,
+  };
+}
+
+const drivingRequest: MapsRouteRequest = {
+  waypoints: [
+    { lat: 39.9, lng: 116.4 },
+    { lat: 39.91, lng: 116.41 },
+  ],
+  profile: 'driving',
+};
+
+function routingService(primary: RoutingProvider, fallback?: RoutingProvider): MapsService {
+  const registry = {
+    configured: vi.fn(() => primary),
+    fallback: vi.fn(() => fallback),
+  } as unknown as RoutingProviderRegistry;
+  return new MapsService(makeDb().db, undefined, registry);
 }
 
 beforeEach(() => vi.clearAllMocks());
@@ -126,6 +165,44 @@ describe('MapsService', () => {
     it('returns null when nothing is cached', () => {
       serveFilePath.mockReturnValue(null);
       expect(svc().photoBytesPath('p1')).toBeNull();
+    });
+  });
+
+  describe('routing providers', () => {
+    it('returns the configured provider result', async () => {
+      const route = vi.fn().mockResolvedValue(routeResult());
+      await expect(routingService({ id: 'amap', route }).route(drivingRequest)).resolves.toEqual(routeResult());
+      expect(route).toHaveBeenCalledWith(drivingRequest);
+    });
+
+    it('marks a successful OSRM fallback after a provider outage', async () => {
+      const primary = {
+        id: 'amap',
+        route: vi.fn().mockRejectedValue(Object.assign(new Error('quota'), { status: 429 })),
+      };
+      const fallback = { id: 'osrm', route: vi.fn().mockResolvedValue(routeResult('osrm')) };
+      await expect(routingService(primary, fallback).route(drivingRequest)).resolves.toEqual({
+        ...routeResult('osrm'),
+        fallback: true,
+      });
+    });
+
+    it('does not use OSRM for transit', async () => {
+      const error = Object.assign(new Error('quota'), { status: 429 });
+      const primary = { id: 'amap', route: vi.fn().mockRejectedValue(error) };
+      const fallback = { id: 'osrm', route: vi.fn() };
+      await expect(routingService(primary, fallback).route({ ...drivingRequest, profile: 'transit' })).rejects.toBe(
+        error,
+      );
+      expect(fallback.route).not.toHaveBeenCalled();
+    });
+
+    it('does not hide invalid-request errors behind a fallback', async () => {
+      const error = Object.assign(new Error('invalid route'), { status: 400 });
+      const primary = { id: 'amap', route: vi.fn().mockRejectedValue(error) };
+      const fallback = { id: 'osrm', route: vi.fn() };
+      await expect(routingService(primary, fallback).route(drivingRequest)).rejects.toBe(error);
+      expect(fallback.route).not.toHaveBeenCalled();
     });
   });
 });
