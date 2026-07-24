@@ -5,6 +5,7 @@
  *   N failed     →  red pill    "Failed to sync: N"  (changes were dropped)
  *   N conflicts  →  purple pill "Conflicts: N"       (need resolving)
  *   offline      →  amber pill  "Offline" / "Offline mode" / "Offline · N queued"
+ *   degraded     →  amber pill  server unreachable / proxy wall / slow network
  *   online + N   →  blue pill   "Syncing N…"
  *   online + 0   →  hidden
  *
@@ -13,9 +14,10 @@
  * headers. On mobile it hovers just above the bottom tab bar.
  */
 import React, { useState, useEffect } from 'react'
-import { WifiOff, RefreshCw, AlertTriangle, GitMerge } from 'lucide-react'
+import { WifiOff, RefreshCw, AlertTriangle, GitMerge, SignalLow, ShieldAlert } from 'lucide-react'
 import { mutationQueue } from '../../sync/mutationQueue'
 import { useNetworkMode } from '../../hooks/useNetworkMode'
+import { useConnectivity } from '../../hooks/useConnectivity'
 import { useTranslation } from '../../i18n'
 
 const POLL_MS = 3_000
@@ -23,6 +25,7 @@ const POLL_MS = 3_000
 export default function OfflineBanner(): React.ReactElement | null {
   const { t } = useTranslation()
   const { offline, forced } = useNetworkMode()
+  const connectivity = useConnectivity()
   const [pendingCount, setPendingCount] = useState(0)
   const [failedCount, setFailedCount] = useState(0)
   const [conflictCount, setConflictCount] = useState(0)
@@ -46,14 +49,25 @@ export default function OfflineBanner(): React.ReactElement | null {
     return () => { cancelled = true; clearInterval(id) }
   }, [])
 
-  const hidden = !offline && pendingCount === 0 && failedCount === 0 && conflictCount === 0
+  const degraded = !offline && (
+    connectivity.quality === 'slow'
+    || connectivity.quality === 'offline'
+    || connectivity.quality === 'proxy-wall'
+  )
+  const hidden = !offline && !degraded && pendingCount === 0 && failedCount === 0 && conflictCount === 0
   if (hidden) return null
 
   // Failed mutations are the most important signal — they mean data was dropped.
   // Conflicts come next (they still need a decision), then plain offline status.
   const failed = failedCount > 0
   const conflict = !failed && conflictCount > 0
-  const bg = failed ? '#b91c1c' : conflict ? '#6d28d9' : offline ? '#92400e' : '#1e40af'
+  const bg = failed
+    ? '#b91c1c'
+    : conflict
+      ? '#6d28d9'
+      : offline || degraded
+        ? '#92400e'
+        : '#1e40af'
 
   let label: string
   let icon: React.ReactElement
@@ -70,6 +84,15 @@ export default function OfflineBanner(): React.ReactElement | null {
         ? t('settings.offline.banner.forced')
         : t('settings.offline.banner.offline')
     icon = <WifiOff size={12} />
+  } else if (connectivity.quality === 'proxy-wall') {
+    label = t('settings.offline.banner.proxyWall')
+    icon = <ShieldAlert size={12} />
+  } else if (connectivity.quality === 'offline') {
+    label = t('settings.offline.banner.serverUnavailable')
+    icon = <WifiOff size={12} />
+  } else if (connectivity.quality === 'slow') {
+    label = t('settings.offline.banner.slow')
+    icon = <SignalLow size={12} />
   } else {
     label = t('settings.offline.banner.syncing', { count: pendingCount })
     icon = <RefreshCw size={12} style={{ animation: 'spin 1s linear infinite' }} />

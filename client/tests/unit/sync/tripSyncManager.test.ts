@@ -282,4 +282,58 @@ describe('tripSyncManager — file blob caching', () => {
     const cached = await offlineDb.blobCache.toArray();
     expect(cached.length).toBe(0);
   });
+
+  it('caches a reservation-linked image such as a ticket or QR code', async () => {
+    const tripId = 402;
+    const ticketFile = buildTripFile({
+      trip_id: tripId,
+      mime_type: 'image/png',
+      reservation_id: 88,
+      url: `/api/trips/${tripId}/files/88/download`,
+    });
+    const bundle = {
+      ...makeBundle(tripId),
+      files: [ticketFile],
+    };
+
+    server.use(
+      http.get('/api/trips', () =>
+        HttpResponse.json({ trips: [buildTrip({ id: tripId, end_date: dateOffset(5) })] }),
+      ),
+      http.get(`/api/trips/${tripId}/bundle`, () => HttpResponse.json(bundle)),
+    );
+
+    await tripSyncManager.syncAll();
+    await new Promise(r => setTimeout(r, 50));
+
+    const cached = await offlineDb.blobCache.toArray();
+    expect(cached).toHaveLength(1);
+    expect(cached[0].url).toBe(ticketFile.url);
+  });
+
+  it('never caches reservation-linked video files', async () => {
+    const tripId = 403;
+    const videoFile = buildTripFile({
+      trip_id: tripId,
+      mime_type: 'video/mp4',
+      reservation_id: 89,
+      url: `/api/trips/${tripId}/files/89/download`,
+    });
+    const bundle = {
+      ...makeBundle(tripId),
+      files: [videoFile],
+    };
+
+    server.use(
+      http.get('/api/trips', () =>
+        HttpResponse.json({ trips: [buildTrip({ id: tripId, end_date: dateOffset(5) })] }),
+      ),
+      http.get(`/api/trips/${tripId}/bundle`, () => HttpResponse.json(bundle)),
+    );
+
+    await tripSyncManager.syncAll();
+    await new Promise(r => setTimeout(r, 50));
+
+    expect(await offlineDb.blobCache.count()).toBe(0);
+  });
 });
