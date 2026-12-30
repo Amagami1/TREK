@@ -372,7 +372,7 @@ export interface RouteWithLegs {
  * provider plugin. Their figures are three different speed models, so a figure from one
  * read against a figure from another measures the models, not the roads.
  */
-export type RouteEngine = 'osrm' | 'valhalla' | 'plugin'
+export type RouteEngine = 'osrm' | 'valhalla' | 'plugin' | 'amap'
 
 /** A road class a route can be asked to leave out. */
 export type RouteAvoidClass = 'motorway' | 'toll' | 'ferry'

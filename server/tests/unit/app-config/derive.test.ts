@@ -63,6 +63,22 @@ describe('deriveApp', () => {
     expect(deriveApp({ DEFAULT_LANGUAGE: 'zh-TW' }).defaultLanguage).toBe('zh-TW');
     expect(deriveApp({ DEFAULT_LANGUAGE: 'zh-tw' }).defaultLanguage).toBe('zh-TW');
   });
+
+  it('sets regional defaults and preserves explicit deployment values', () => {
+    expect(deriveApp({ TREK_REGION: 'cn' })).toMatchObject({
+      chinaRegion: true,
+      defaultLanguage: 'zh',
+      tz: 'Asia/Shanghai',
+    });
+    expect(deriveApp({ TREK_REGION: 'cn', DEFAULT_LANGUAGE: 'zh-TW', TZ: 'UTC' })).toMatchObject({
+      chinaRegion: true,
+      defaultLanguage: 'zh-TW',
+      tz: 'UTC',
+    });
+    expect(
+      deriveApp({ NODE_ENV: 'production', DEMO_MODE: 'true', TREK_DEV_DEMO_DIR: '/tmp/demo' }).devDemoDir,
+    ).toBeUndefined();
+  });
 });
 
 describe('deriveHttp', () => {

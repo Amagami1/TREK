@@ -32,6 +32,7 @@ import { readEnv } from '../../../app-config';
 import { discardBody, exceedsDeclaredLength, readCappedJson } from '../../../utils/cappedFetch';
 import { safeFetchFollow } from '../../../utils/ssrfGuard';
 import { UA, parseOpeningHours } from '../maps.helpers';
+import { routeWithAmap } from './amap-route';
 import type {
   PlacesProvider,
   ProviderCredential,
@@ -40,7 +41,13 @@ import type {
   SearchBias,
   ViewportBias,
 } from './places-provider';
-import { fromAmapLocation, gcj02ToWgs84, normalizePlaceWebsite, toAmapLocation } from '@trek/shared';
+import {
+  fromAmapLocation,
+  gcj02ToWgs84,
+  normalizePlaceWebsite,
+  toAmapLocation,
+  type AmapRouteRequest,
+} from '@trek/shared';
 
 import { createHash } from 'node:crypto';
 
@@ -120,6 +127,7 @@ interface AmapEnvelope {
   status?: string;
   info?: string;
   infocode?: string;
+  errcode?: string | number;
 }
 
 interface AmapTip {
@@ -282,6 +290,10 @@ export class AmapPlacesProvider implements PlacesProvider {
     private readonly tips: AmapTipStash,
   ) {}
 
+  route(input: AmapRouteRequest) {
+    return routeWithAmap(input, (path, params, signal) => this.call(path, params, 'routing', signal));
+  }
+
   // ── Outbound plumbing ──────────────────────────────────────────────────────
 
   /**
@@ -367,21 +379,19 @@ export class AmapPlacesProvider implements PlacesProvider {
     if (!data || typeof data !== 'object') {
       this.fail(label, 502, `Amap ${label} answered with something that is not a JSON object`);
     }
-    if (data.status !== '1') {
+    if (data.status !== '1' && !(label === 'routing' && data.status === undefined && String(data.errcode) === '0')) {
       const infocode = data.infocode ?? '';
       const hint = AMAP_INFOCODE_HINTS[infocode] || data.info || 'Amap API error';
-      this.fail(label, statusForInfocode(infocode), `${hint} (infocode ${infocode || 'none'})`);
+      this.fail(label, statusForInfocode(infocode), `${hint} (infocode ${infocode || 'none'})`, infocode);
     }
     return data;
   }
 
-  private fail(label: string, status: number, message: string): never {
+  private fail(label: string, status: number, message: string, infocode?: string): never {
     console.error(
       `[Maps] amap/${label} failed with ${status} userId=${this.credential.userId} keySource=${this.credential.source}`,
     );
-    const err = new Error(message) as Error & { status: number };
-    err.status = status;
-    throw err;
+    throw Object.assign(new Error(message), { status, infocode });
   }
 
   // ── Normalisation ──────────────────────────────────────────────────────────

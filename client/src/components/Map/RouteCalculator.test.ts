@@ -41,6 +41,37 @@ const buildOsrmRouteResponse = (distance = 5000, duration = 360) => ({
 const wp1 = { lat: 48.8566, lng: 2.3522 }
 const wp2 = { lat: 48.8600, lng: 2.3600 }
 
+describe('Amap profile', () => {
+  const china = [{ lat: 39.90869, lng: 116.39124 }, { lat: 39.935, lng: 116.412 }]
+
+  it('uses the TREK endpoint and formats Amap legs for the planner', async () => {
+    const posted = vi.fn()
+    server.use(http.post('/api/maps/amap-route', async ({ request }) => {
+      posted(await request.json())
+      return HttpResponse.json({
+        coordinates: china.map(({ lat, lng }) => [lat, lng]),
+        distance: 3400,
+        duration: 610,
+        legs: [{ distance: 3400, duration: 610 }],
+      })
+    }))
+    const route = await calculateRouteWithLegs(china, { profile: 'amap:transit' })
+    expect(posted).toHaveBeenCalledWith({ waypoints: china, profile: 'transit' })
+    expect(route).toMatchObject({ engine: 'amap', distance: 3400, legs: [{ durationText: '10 min' }] })
+  })
+
+  it('falls back to the existing walking engine outside Amap coverage', async () => {
+    const requestAmap = vi.fn()
+    server.use(
+      http.post('/api/maps/amap-route', () => { requestAmap(); return HttpResponse.json({}, { status: 502 }) }),
+      http.get(FOSSGIS.walking + '/:coords', () => HttpResponse.json(buildOsrmRouteResponse())),
+    )
+    const route = await calculateRouteWithLegs([wp1, wp2], { profile: 'amap:walking' })
+    expect(route.engine).toBe('osrm')
+    expect(requestAmap).not.toHaveBeenCalled()
+  })
+})
+
 // ── calculateRoute ─────────────────────────────────────────────────────────────
 
 describe('calculateRoute', () => {

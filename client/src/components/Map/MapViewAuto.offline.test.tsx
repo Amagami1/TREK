@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '../../../tests/helpers/render';
 import { resetAllStores, seedStore } from '../../../tests/helpers/store';
-import { OFM_DARK, OFM_POSITRON } from '../../constants/mapDefaults';
+import { AMAP_ROAD, OFM_DARK, OFM_POSITRON } from '../../constants/mapDefaults';
 import { useSettingsStore } from '../../store/settingsStore';
 import { resetWebGLProbe } from '../../utils/webgl';
 import { MapViewAuto } from './MapViewAuto';
@@ -73,6 +73,14 @@ afterEach(() => {
 const pill = () => screen.queryByRole('status');
 
 describe('MapViewAuto offline', () => {
+  it('gives an empty Amap view a China camera without overriding an explicit center', () => {
+    seedStore(useSettingsStore, { settings: { map_provider: 'leaflet' } });
+    const { rerender } = render(<MapViewAuto places={[]} tileUrl={AMAP_ROAD} />);
+    expect(seen.leaflet).toMatchObject({ center: [35.8617, 104.1954], zoom: 4 });
+    rerender(<MapViewAuto places={[]} tileUrl={AMAP_ROAD} center={[39.9, 116.4]} zoom={12} />);
+    expect(seen.leaflet).toMatchObject({ center: [39.9, 116.4], zoom: 12 });
+  });
+
   it('FE-COMP-MAPAUTO-OFFLINE-001: a Mapbox map online stays Mapbox, with no pill', async () => {
     seedStore(useSettingsStore, { settings: { map_provider: 'mapbox-gl', mapbox_access_token: 'pk.test' } });
 

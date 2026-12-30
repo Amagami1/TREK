@@ -687,6 +687,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.server': 'Həmişə server versiyasını saxla',
 
   'settings.offline.banner.offline': 'Oflayn',
+  'settings.offline.banner.serverUnavailable': 'Serverə qoşulmaq olmur · keşdəki məlumatlar istifadə olunur',
+  'settings.offline.banner.proxyWall': 'Giriş şlüzü TREK bağlantısını bloklayır',
+  'settings.offline.banner.slow': 'Zəif şəbəkə · keşdəki məlumatlar əlçatandır',
   'settings.offline.banner.forced': 'Oflayn rejim',
   'settings.offline.banner.queued': 'Oflayn · növbədə {count}',
   'settings.offline.banner.queued.one': 'Oflayn · növbədə {count}',

@@ -12,9 +12,10 @@
  * viewport so it never competes with top navigation or sticky modal
  * headers. On mobile it hovers just above the bottom tab bar.
  */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useSyncExternalStore } from 'react'
 import { WifiOff, RefreshCw, AlertTriangle, GitMerge } from 'lucide-react'
 import { mutationQueue } from '../../sync/mutationQueue'
+import { getConnectivityWarning, subscribeConnectivityWarning } from '../../sync/connectivity'
 import { useNetworkMode } from '../../hooks/useNetworkMode'
 import { useTranslation } from '../../i18n'
 
@@ -23,6 +24,7 @@ const POLL_MS = 3_000
 export default function OfflineBanner(): React.ReactElement | null {
   const { t } = useTranslation()
   const { offline, forced } = useNetworkMode()
+  const warning = useSyncExternalStore(subscribeConnectivityWarning, getConnectivityWarning)
   const [pendingCount, setPendingCount] = useState(0)
   const [failedCount, setFailedCount] = useState(0)
   const [conflictCount, setConflictCount] = useState(0)
@@ -46,14 +48,14 @@ export default function OfflineBanner(): React.ReactElement | null {
     return () => { cancelled = true; clearInterval(id) }
   }, [])
 
-  const hidden = !offline && pendingCount === 0 && failedCount === 0 && conflictCount === 0
+  const hidden = !offline && !warning && pendingCount === 0 && failedCount === 0 && conflictCount === 0
   if (hidden) return null
 
   // Failed mutations are the most important signal — they mean data was dropped.
   // Conflicts come next (they still need a decision), then plain offline status.
   const failed = failedCount > 0
   const conflict = !failed && conflictCount > 0
-  const bg = failed ? '#b91c1c' : conflict ? '#6d28d9' : offline ? '#92400e' : '#1e40af'
+  const bg = failed ? '#b91c1c' : conflict ? '#6d28d9' : offline || warning ? '#92400e' : '#1e40af'
 
   let label: string
   let icon: React.ReactElement
@@ -69,6 +71,11 @@ export default function OfflineBanner(): React.ReactElement | null {
       : forced
         ? t('settings.offline.banner.forced')
         : t('settings.offline.banner.offline')
+    icon = <WifiOff size={12} />
+  } else if (warning && (warning !== 'slow' || pendingCount === 0)) {
+    if (warning === 'slow') label = t('settings.offline.banner.slow')
+    else if (warning === 'serverUnavailable') label = t('settings.offline.banner.serverUnavailable')
+    else label = t('settings.offline.banner.proxyWall')
     icon = <WifiOff size={12} />
   } else {
     label = t('settings.offline.banner.syncing', { count: pendingCount })

@@ -11,6 +11,7 @@ import { TripMembershipService } from '../trip-membership/trip-membership.servic
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { Injectable } from '@nestjs/common';
 import {
+  AMAP_ROAD_TILE_URL,
   MASKED_SETTING_VALUE,
   PLANNER_TRIP_VIEWS_KEY,
   WEEK_START_VALUES,
@@ -253,7 +254,16 @@ export class SettingsService {
 
   async getAdminUserDefaults(): Promise<Record<string, unknown>> {
     const rows = await this.appSettings.findByKeyPrefix('default_user_setting_');
-    const defaults: Record<string, unknown> = {};
+    const defaults: Record<string, unknown> = readEnv().app.chinaRegion
+      ? {
+          default_currency: 'CNY',
+          temperature_unit: 'celsius',
+          distance_unit: 'metric',
+          time_format: '24h',
+          map_provider: 'leaflet',
+          map_tile_url: AMAP_ROAD_TILE_URL,
+        }
+      : {};
     for (const row of rows) {
       const settingKey = (row.key ?? '').slice('default_user_setting_'.length);
       if (ENCRYPTED_SETTING_KEYS.has(settingKey)) {

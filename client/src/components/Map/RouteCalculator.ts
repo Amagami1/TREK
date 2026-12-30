@@ -1,5 +1,6 @@
 import { useSettingsStore } from '../../store/settingsStore'
 import { pluginsApi } from '../../api/client'
+import { fetchAmapRoute } from '../../api/amapRouting'
 import type { RouteEngine, RouteResult, RouteSegment, RouteWithLegs, SnappedWaypoint, Waypoint, RouteAnchors } from '../../types'
 import { haversineKm } from '../../utils/geo'
 import { countRoute } from './routeUsageCounter'
@@ -9,7 +10,7 @@ import { formatDuration, formatRouteDistance, getDistanceUnit, legSegment } from
 import type { RouteAlternative } from './routeTypes'
 import { valhallaAvailable, valhallaPlansDays, valhallaRoutesDays, type AvoidClass } from './valhallaRoute'
 import { EXCLUDABLE_CLASSES, valhallaDayAlternatives, valhallaDayRoute, valhallaExcluding } from './valhallaDayRoute'
-import { furthestFrom, sameRoad, type RouteUsageSurface } from '@trek/shared'
+import { furthestFrom, matchAmapRouteProfile, sameRoad, type RouteUsageSurface } from '@trek/shared'
 
 // FOSSGIS hosts OSRM with real per-profile routing (car/foot/bike) — the
 // project-osrm.org demo is car-only (it ignores the profile in the URL). Use
@@ -247,6 +248,7 @@ export function avoidedClasses(profile: RouteProfileKey, avoid: readonly AvoidCl
  * the relay rests, is drawn by OSRM, and the answer says so in its `engine`.
  */
 export function routeEngineFor(profile: RouteProfileKey, avoid: readonly AvoidClass[]): RouteEngine {
+  if (matchAmapRouteProfile(profile)) return 'amap'
   if (parsePluginProfile(profile)) return 'plugin'
   if (avoidedClasses(profile, avoid).length) return 'valhalla'
   return builtInProfile(profile) && valhallaPlansDays() ? 'valhalla' : 'osrm'
@@ -625,6 +627,23 @@ export async function calculateRouteWithLegs(
   // too, so a trip that shows its whole route opens drawn (#2794).
   const cached = pluginScope ? routeInMemory(cacheKey) : await storedRoute(cacheKey)
   if (cached) return withEngine(cached, routeEngineFor(profile, avoid))
+
+  const amap = matchAmapRouteProfile(profile)
+  if (amap) {
+    try {
+      const route = await routerAnswer(fetchAmapRoute(amap, waypoints, signal))
+      const result: RouteWithLegs = {
+        ...route,
+        engine: 'amap',
+        legs: route.legs.map((leg, i) => ({ ...legSegment(leg, i, waypoints), durationText: formatDuration(leg.duration) })),
+      }
+      cacheRoute(cacheKey, result)
+      return result
+    } catch (error) {
+      if (signal?.aborted || amap === 'transit') throw error
+      return calculateRouteWithLegs(waypoints, { signal, profile: amap, tripId, dayId, avoid })
+    }
+  }
 
   if (valhallaDay) {
     const keys = { valhalla: cacheKey, plain: plainKey, coords }

@@ -88,6 +88,24 @@ afterAll(async () => {
 // ── getUserSettings ───────────────────────────────────────────────────────────
 
 describe('getUserSettings', () => {
+  it('prefers saved user and admin values over regional defaults', async () => {
+    const { user } = createUser(testDb);
+    vi.stubEnv('TREK_REGION', 'cn');
+    try {
+      expect(await svc.getUserSettings(user.id)).toMatchObject({
+        default_currency: 'CNY',
+        temperature_unit: 'celsius',
+        distance_unit: 'metric',
+        time_format: '24h',
+      });
+      await setAppSetting(t, 'default_user_setting_default_currency', 'USD');
+      await setUserSetting(t, user.id, 'time_format', '12h');
+      expect(await svc.getUserSettings(user.id)).toMatchObject({ default_currency: 'USD', time_format: '12h' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('SET-SVC-001 — returns empty object when user has no settings', async () => {
     const { user } = createUser(testDb);
     expect(await svc.getUserSettings(user.id)).toEqual({});

@@ -8,7 +8,7 @@ import { calculateRouteWithRetries, type RouteProfileKey } from '../components/M
 import { buildDayRouteRuns, hotelBookendOf, TRANSPORT_TYPES, type DayRouteInputs } from '../components/Map/dayRoutePlan'
 import { dayViaLookup, foldViaLegs, threadVias, viaKeyOf, viasOnDayLeg } from '../utils/dayRouteVias'
 import { resolveLegMode } from '../components/Planner/legMode'
-import type { RoadtripVia } from '@trek/shared'
+import { matchAmapRouteProfile, type RoadtripVia } from '@trek/shared'
 import type { TripStoreState } from '../store/tripStore'
 import type { RouteSegment, RouteResult, RouteVia, Accommodation } from '../types'
 
@@ -135,6 +135,7 @@ export function useRouteCalculation(tripStore: Pick<TripStoreState, 'assignments
         let i = 0
         while (i < run.length - 1) {
           const mode = resolveLegMode(run[i], run[i + 1], dayDefaultMode)
+          const isWalking = (matchAmapRouteProfile(mode) ?? mode) === 'walking'
           let end = i + 1
           while (end < run.length - 1 && resolveLegMode(run[end], run[end + 1], dayDefaultMode) === mode) end++
           const chunk = run.slice(i, end + 1)
@@ -143,7 +144,7 @@ export function useRouteCalculation(tripStore: Pick<TripStoreState, 'assignments
           try {
             // A busy router is waited out rather than left as straight lines until the next edit.
             const r = await calculateRouteWithRetries(waypoints, { signal: controller.signal, profile: mode, tripId, dayId })
-            pushCoords(r.coordinates.length >= 2 ? r.coordinates : straight(), mode === 'walking')
+            pushCoords(r.coordinates.length >= 2 ? r.coordinates : straight(), isWalking)
             // Leg k runs from chunk[k] to chunk[k + 1]; a hotel bookend says so on the
             // segment, which is how the phone timeline finds it (#2501).
             foldViaLegs(r.legs, stopAt, distanceUnit).forEach((leg, k) => {
@@ -154,7 +155,7 @@ export function useRouteCalculation(tripStore: Pick<TripStoreState, 'assignments
           } catch (err) {
             if (err instanceof Error && err.name === 'AbortError') throw err
             // Routing failed for these legs — fall back to straight lines, no times.
-            pushCoords(straight(), mode === 'walking')
+            pushCoords(straight(), isWalking)
           }
           i = end
         }

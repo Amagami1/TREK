@@ -9,6 +9,22 @@ export type ProbeState = 'online' | 'offline' | 'proxy-wall'
 
 let reachable = true
 const listeners = new Set<(v: boolean) => void>()
+type Warning = 'slow' | 'serverUnavailable' | 'proxyWall' | null
+let lastWarning: Warning = null
+let latestProbe = 0
+const warningListeners = new Set<() => void>()
+
+function setWarning(warning: Warning): void {
+  if (warning === lastWarning) return
+  lastWarning = warning
+  warningListeners.forEach(fn => fn())
+}
+
+export function getConnectivityWarning(): Warning { return lastWarning }
+export function subscribeConnectivityWarning(fn: () => void): () => void {
+  warningListeners.add(fn)
+  return () => warningListeners.delete(fn)
+}
 
 function setReachable(v: boolean): void {
   if (reachable === v) return
@@ -17,10 +33,19 @@ function setReachable(v: boolean): void {
 }
 
 async function probe(): Promise<ProbeState> {
-  if (!navigator.onLine) { setReachable(false); return 'offline' }
+  const current = ++latestProbe
+  const finish = (state: ProbeState, warning: Warning): ProbeState => {
+    if (current === latestProbe) {
+      setWarning(warning)
+      setReachable(state === 'online')
+    }
+    return state
+  }
+  if (!navigator.onLine) return finish('offline', null)
+  const started = performance.now()
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS)
   try {
-    const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS)
     const res = await fetch('/api/health', {
       method: 'GET',
       credentials: 'include',
@@ -30,19 +55,24 @@ async function probe(): Promise<ProbeState> {
       redirect: 'manual',
       signal: ctrl.signal,
     })
-    clearTimeout(t)
-    if (res.type === 'opaqueredirect') { setReachable(false); return 'proxy-wall' }
+    if (res.type === 'opaqueredirect') return finish('proxy-wall', 'proxyWall')
+    if (res.status >= 500) return finish('offline', 'serverUnavailable')
     const ct = res.headers.get('content-type') || ''
-    if (res.ok && ct.includes('application/json')) { setReachable(true); return 'online' }
+    if (res.ok && ct.includes('application/json')) {
+      const { connection } = navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }
+      const weak = connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType ?? '')
+        || performance.now() - started >= 1_000
+      return finish('online', weak ? 'slow' : null)
+    }
     // A real HTTP response that isn't our health JSON (e.g. Pangolin's HTML 200
     // auth wall, or an edge 401/403) means the proxy is reachable but gating us.
-    setReachable(false)
-    return 'proxy-wall'
+    return finish('proxy-wall', 'proxyWall')
   } catch {
     // fetch threw → the request never completed: genuinely offline (or the server
     // is down). Must NOT be treated as a proxy wall — that would unregister the SW.
-    setReachable(false)
-    return 'offline'
+    return finish('offline', navigator.onLine ? 'serverUnavailable' : null)
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -50,7 +80,11 @@ export function startConnectivityProbe(): void {
   void probe()
   setInterval(() => { void probe() }, PROBE_INTERVAL_MS)
   window.addEventListener('online', () => { void probe() })
-  window.addEventListener('offline', () => setReachable(false))
+  window.addEventListener('offline', () => {
+    latestProbe += 1
+    setWarning(null)
+    setReachable(false)
+  })
 }
 
 export function isReachable(): boolean { return reachable }

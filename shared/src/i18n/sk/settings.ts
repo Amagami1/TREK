@@ -636,6 +636,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Vždy zachovať moju verziu',
   'settings.offline.conflicts.strategy.server': 'Vždy zachovať verziu zo servera',
   'settings.offline.banner.offline': 'Offline', // same-as-en
+  'settings.offline.banner.serverUnavailable': 'Server je nedostupný · používajú sa uložené údaje',
+  'settings.offline.banner.proxyWall': 'Prihlasovacia brána blokuje TREK',
+  'settings.offline.banner.slow': 'Slabé pripojenie · uložené údaje sú stále dostupné',
   'settings.offline.banner.forced': 'Offline režim',
   'settings.offline.banner.queued': 'Offline · {count} vo fronte',
   'settings.offline.banner.queued.one': 'Offline · {count} vo fronte',

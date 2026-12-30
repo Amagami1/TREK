@@ -3,10 +3,12 @@ import { PlaceDetailsCache } from '../../db/entities/PlaceDetailsCache.entity';
 import { Places } from '../../db/entities/Places.entity';
 import { Users } from '../../db/entities/Users.entity';
 import { AppConfigModule } from '../app-config/app-config.module';
+import { RateLimitModule } from '../common/rate-limit.module';
 import { GoogleQuotaModule } from '../google-quota/google-quota.module';
 import { PlaceChangesModule } from '../place-changes/place-changes.module';
 import { PlacePhotosModule } from '../place-photos/place-photos.module';
 import { StorageModule } from '../storage/storage.module';
+import { AmapRoutingController } from './amap-routing.controller';
 import { MapsUrlResolver } from './maps-url.resolver';
 import { MapsController } from './maps.controller';
 import { MapsMcp } from './maps.mcp';
@@ -49,13 +51,14 @@ import { Module } from '@nestjs/common';
 @Module({
   imports: [
     AppConfigModule,
+    RateLimitModule,
     PlacePhotosModule,
     StorageModule,
     GoogleQuotaModule,
     PlaceChangesModule,
     MikroOrmModule.forFeature([AppSettings, Users, PlaceDetailsCache, Places]),
   ],
-  controllers: [MapsController],
+  controllers: [MapsController, AmapRoutingController],
   providers: [
     MapsService,
     MapsMcp,

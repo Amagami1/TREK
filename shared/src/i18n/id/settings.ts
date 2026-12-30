@@ -626,6 +626,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Selalu simpan versiku',
   'settings.offline.conflicts.strategy.server': 'Selalu simpan versi server',
   'settings.offline.banner.offline': 'Offline', // same-as-en
+  'settings.offline.banner.serverUnavailable': 'Server tidak dapat dijangkau · menggunakan data tersimpan',
+  'settings.offline.banner.proxyWall': 'Portal masuk memblokir TREK',
+  'settings.offline.banner.slow': 'Koneksi lemah · data tersimpan tetap tersedia',
   'settings.offline.banner.forced': 'Mode offline',
   'settings.offline.banner.queued': 'Offline · {count} diantrekan',
   'settings.offline.banner.syncing': 'Menyinkronkan {count}…',
