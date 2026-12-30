@@ -644,7 +644,8 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Να διατηρείται πάντα η δική μου έκδοση',
   'settings.offline.conflicts.strategy.server': 'Να διατηρείται πάντα η έκδοση του διακομιστή',
   'settings.offline.banner.offline': 'Εκτός σύνδεσης',
-  'settings.offline.banner.serverUnavailable': 'Ο διακομιστής δεν είναι προσβάσιμος · χρησιμοποιούνται αποθηκευμένα δεδομένα',
+  'settings.offline.banner.serverUnavailable':
+    'Ο διακομιστής δεν είναι προσβάσιμος · χρησιμοποιούνται αποθηκευμένα δεδομένα',
   'settings.offline.banner.proxyWall': 'Η πύλη σύνδεσης μπλοκάρει το TREK',
   'settings.offline.banner.slow': 'Αδύναμη σύνδεση · τα αποθηκευμένα δεδομένα παραμένουν διαθέσιμα',
   'settings.offline.banner.forced': 'Λειτουργία εκτός σύνδεσης',
