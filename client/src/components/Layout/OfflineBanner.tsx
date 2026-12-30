@@ -21,6 +21,15 @@ import { useTranslation } from '../../i18n'
 
 const POLL_MS = 3_000
 
+function getWarningLabel(
+  warning: NonNullable<ReturnType<typeof getConnectivityWarning>>,
+  t: ReturnType<typeof useTranslation>['t'],
+): string {
+  if (warning === 'slow') return t('settings.offline.banner.slow')
+  if (warning === 'serverUnavailable') return t('settings.offline.banner.serverUnavailable')
+  return t('settings.offline.banner.proxyWall')
+}
+
 export default function OfflineBanner(): React.ReactElement | null {
   const { t } = useTranslation()
   const { offline, forced } = useNetworkMode()
@@ -73,9 +82,7 @@ export default function OfflineBanner(): React.ReactElement | null {
         : t('settings.offline.banner.offline')
     icon = <WifiOff size={12} />
   } else if (warning && (warning !== 'slow' || pendingCount === 0)) {
-    if (warning === 'slow') label = t('settings.offline.banner.slow')
-    else if (warning === 'serverUnavailable') label = t('settings.offline.banner.serverUnavailable')
-    else label = t('settings.offline.banner.proxyWall')
+    label = getWarningLabel(warning, t)
     icon = <WifiOff size={12} />
   } else {
     label = t('settings.offline.banner.syncing', { count: pendingCount })

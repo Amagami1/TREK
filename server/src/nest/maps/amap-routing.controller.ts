@@ -4,13 +4,10 @@ import { JwtAuthGuard } from '../auth-core/jwt-auth.guard';
 import { DomainError } from '../common/domain-error';
 import { RateLimitService } from '../common/rate-limit.service';
 import { ResponseContract } from '../common/response-contract';
+import { AmapRouteDto } from './maps.dto';
 import { PlacesProviderSelector } from './places-provider.selector';
 import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
-import { amapRouteRequestSchema, amapRouteResultSchema, isOutsideChina } from '@trek/shared';
-
-import { createZodDto } from 'nestjs-zod';
-
-class AmapRouteDto extends createZodDto(amapRouteRequestSchema) {}
+import { amapRouteResultSchema, isOutsideChina } from '@trek/shared';
 
 @Controller('api/maps')
 @UseGuards(JwtAuthGuard)

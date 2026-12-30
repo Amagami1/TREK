@@ -77,7 +77,7 @@ export async function routeWithAmap(input: AmapRouteRequest, request: Request): 
   const points = input.waypoints.map(({ lat, lng }) => toAmapLocation(lat, lng));
   const cityCode = (location: string) => {
     const existing = cityCodes.get(location);
-    if (existing) return existing;
+    if (existing !== undefined) return existing;
     const lookup = request('/v3/geocode/regeo', { location, extensions: 'base' }, signal).then((value) => {
       const address = value as { regeocode?: { addressComponent?: { citycode?: unknown } } };
       const code = address.regeocode?.addressComponent?.citycode;
@@ -119,12 +119,11 @@ export async function routeWithAmap(input: AmapRouteRequest, request: Request): 
   }
 
   const result: AmapRouteResult = { coordinates: [], legs: [], distance: 0, duration: 0 };
-  // Bound concurrent outbound requests for longer days.
-  for (let i = 0; i < points.length - 1; i += 3) {
+  // Start each batch only after the previous one has finished.
+  async function appendBatch(start: number): Promise<void> {
+    const end = Math.min(start + 3, points.length - 1);
     const batch = await Promise.all(
-      points
-        .slice(i, Math.min(i + 3, points.length - 1))
-        .map((point, offset) => fetchLeg(point, points[i + offset + 1])),
+      points.slice(start, end).map((point, offset) => fetchLeg(point, points[start + offset + 1])),
     );
     for (const { leg, coordinates } of batch) {
       result.legs.push(leg);
@@ -132,6 +131,8 @@ export async function routeWithAmap(input: AmapRouteRequest, request: Request): 
       result.duration += leg.duration;
       appendCoordinates(result.coordinates, coordinates);
     }
+    if (end < points.length - 1) await appendBatch(end);
   }
+  await appendBatch(0);
   return result;
 }

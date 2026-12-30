@@ -10,7 +10,7 @@ import { formatDuration, formatRouteDistance, getDistanceUnit, legSegment } from
 import type { RouteAlternative } from './routeTypes'
 import { valhallaAvailable, valhallaPlansDays, valhallaRoutesDays, type AvoidClass } from './valhallaRoute'
 import { EXCLUDABLE_CLASSES, valhallaDayAlternatives, valhallaDayRoute, valhallaExcluding } from './valhallaDayRoute'
-import { furthestFrom, matchAmapRouteProfile, sameRoad, type RouteUsageSurface } from '@trek/shared'
+import { furthestFrom, matchAmapRouteProfile, sameRoad, type AmapRouteProfile, type RouteUsageSurface } from '@trek/shared'
 
 // FOSSGIS hosts OSRM with real per-profile routing (car/foot/bike) — the
 // project-osrm.org demo is car-only (it ignores the profile in the URL). Use
@@ -579,19 +579,54 @@ interface OsrmLeg { distance: number; duration: number }
  */
 export async function calculateRouteWithLegs(
   waypoints: Waypoint[],
-  { signal, profile = 'driving', tripId, dayId, avoid = [] }: {
-    signal?: AbortSignal
-    profile?: RouteProfileKey
-    tripId?: number | string | null
-    dayId?: number | null
-    /** Road classes to weight away. Only the driving profile has any, and only Valhalla can. */
-    avoid?: readonly AvoidClass[]
-  } = {}
+  options: RouteWithLegsOptions = {},
 ): Promise<RouteWithLegs> {
   if (!waypoints || waypoints.length < 2) {
     return { coordinates: [], distance: 0, duration: 0, legs: [] }
   }
+  const amap = matchAmapRouteProfile(options.profile)
+  if (!amap) return calculateStandardRoute(waypoints, options)
+  try {
+    return await calculateAmapRoute(amap, waypoints, options.signal)
+  } catch (error) {
+    if (options.signal?.aborted || amap === 'transit') throw error
+    return calculateStandardRoute(waypoints, { ...options, profile: amap })
+  }
+}
 
+interface RouteWithLegsOptions {
+  signal?: AbortSignal
+  profile?: RouteProfileKey
+  tripId?: number | string | null
+  dayId?: number | null
+  /** Road classes to weight away. Only the driving profile has any, and only Valhalla can. */
+  avoid?: readonly AvoidClass[]
+}
+
+async function calculateAmapRoute(
+  profile: AmapRouteProfile, waypoints: Waypoint[], signal?: AbortSignal,
+): Promise<RouteWithLegs> {
+  const coords = waypoints.map(({ lng, lat }) => lng + ',' + lat).join(';')
+  const cacheKey = ['amap', profile, getDistanceUnit(), coords].join(':')
+  const cached = await storedRoute(cacheKey)
+  if (cached) return withEngine(cached, 'amap')
+  const route = await routerAnswer(fetchAmapRoute(profile, waypoints, signal))
+  const result: RouteWithLegs = {
+    ...route,
+    engine: 'amap',
+    legs: route.legs.map((leg, index) => ({
+      ...legSegment(leg, index, waypoints),
+      durationText: formatDuration(leg.duration),
+    })),
+  }
+  cacheRoute(cacheKey, result)
+  return result
+}
+
+async function calculateStandardRoute(
+  waypoints: Waypoint[],
+  { signal, profile = 'driving', tripId, dayId, avoid = [] }: RouteWithLegsOptions,
+): Promise<RouteWithLegs> {
   const valhallaDay = valhallaProfile(profile, avoid)
   const avoiding = avoidedClasses(profile, avoid)
 
@@ -627,23 +662,6 @@ export async function calculateRouteWithLegs(
   // too, so a trip that shows its whole route opens drawn (#2794).
   const cached = pluginScope ? routeInMemory(cacheKey) : await storedRoute(cacheKey)
   if (cached) return withEngine(cached, routeEngineFor(profile, avoid))
-
-  const amap = matchAmapRouteProfile(profile)
-  if (amap) {
-    try {
-      const route = await routerAnswer(fetchAmapRoute(amap, waypoints, signal))
-      const result: RouteWithLegs = {
-        ...route,
-        engine: 'amap',
-        legs: route.legs.map((leg, i) => ({ ...legSegment(leg, i, waypoints), durationText: formatDuration(leg.duration) })),
-      }
-      cacheRoute(cacheKey, result)
-      return result
-    } catch (error) {
-      if (signal?.aborted || amap === 'transit') throw error
-      return calculateRouteWithLegs(waypoints, { signal, profile: amap, tripId, dayId, avoid })
-    }
-  }
 
   if (valhallaDay) {
     const keys = { valhalla: cacheKey, plain: plainKey, coords }

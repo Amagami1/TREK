@@ -60,4 +60,33 @@ describe('Amap routing', () => {
     await expect(routeWithAmap({ waypoints, profile: 'driving' }, request)).rejects.toThrow('usable route');
     expect(request).toHaveBeenCalledTimes(1);
   });
+
+  it('limits parallel requests while preserving the order of longer routes', async () => {
+    const stops = Array.from({ length: 8 }, (_, index) => ({ lat: 39.9, lng: 116.39 + index / 100 }));
+    const points = stops.map(({ lat, lng }) => toAmapLocation(lat, lng));
+    let active = 0;
+    let peak = 0;
+    const request = vi.fn(async (_endpoint: string, params: Record<string, string>) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await Promise.resolve();
+      active -= 1;
+      const distance = points.indexOf(params.destination);
+      return {
+        route: {
+          paths: [
+            {
+              ...path,
+              distance,
+              steps: [{ polyline: [params.origin, params.destination].join(';') }],
+            },
+          ],
+        },
+      };
+    });
+    const route = await routeWithAmap({ waypoints: stops, profile: 'driving' }, request);
+    expect(peak).toBe(3);
+    expect(route.legs.map(({ distance }) => distance)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(route.coordinates).toHaveLength(stops.length);
+  });
 });
