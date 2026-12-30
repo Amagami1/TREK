@@ -79,6 +79,8 @@ export const envSchema = z.object({
   ALLOWED_ORIGINS: anyString,
   // Candidates lowercased so mixed-case codes (zh-TW) validate case-insensitively.
   DEFAULT_LANGUAGE: oneOf(SUPPORTED_LANGUAGE_CODES.map((c) => c.toLowerCase())),
+  TREK_REGION: oneOf(['global', 'cn']),
+  TREK_DEV_DEMO_DIR: anyString,
 
   // Security / session
   ENCRYPTION_KEY: anyString,
@@ -232,6 +234,7 @@ export const envSchema = z.object({
   PLACES_API_KEY: anyString,
   AMAP_API_BASE: url,
   AMAP_API_KEY: anyString,
+  AMAP_WEB_SERVICE_KEY: anyString,
   AMAP_API_SECRET: anyString,
   MAPBOX_ACCESS_TOKEN: anyString,
   CARTO_API_KEY: anyString,

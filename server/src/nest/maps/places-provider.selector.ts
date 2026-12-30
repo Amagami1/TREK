@@ -92,6 +92,11 @@ export class PlacesProviderSelector {
     return resolveApiKey(this.appSettings, this.usersRepo, 'amap_api_key', userId, readEnv().maps.amapApiKey);
   }
 
+  async amapForRouting(userId: number): Promise<AmapPlacesProvider | null> {
+    const { key, source } = await this.resolveAmapKey(userId);
+    return key ? new AmapPlacesProvider({ key, source, userId }, this.amapTips) : null;
+  }
+
   // ── Keyed provider selection ───────────────────────────────────────────────
 
   /**

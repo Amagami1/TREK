@@ -1,4 +1,5 @@
 import {
+  amapRouteRequestSchema,
   mapsSearchRequestSchema,
   mapsNearbyRequestSchema,
   mapsAutocompleteRequestSchema,
@@ -17,3 +18,4 @@ export class MapsSearchDto extends createZodDto(mapsSearchRequestSchema) {}
 export class MapsNearbyDto extends createZodDto(mapsNearbyRequestSchema) {}
 export class MapsAutocompleteDto extends createZodDto(mapsAutocompleteRequestSchema) {}
 export class MapsResolveUrlDto extends createZodDto(mapsResolveUrlRequestSchema) {}
+export class AmapRouteDto extends createZodDto(amapRouteRequestSchema) {}

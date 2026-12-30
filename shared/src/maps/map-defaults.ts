@@ -12,6 +12,9 @@
 /** OpenFreeMap: the styles, vector tiles, sprites and glyphs of the default basemap. */
 export const OPENFREEMAP_HOST = 'tiles.openfreemap.org';
 
+export const AMAP_ROAD_TILE_URL =
+  'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}';
+
 /** The style a MapLibre map draws when nobody chose one. */
 export const OPENFREEMAP_DEFAULT_STYLE = `https://${OPENFREEMAP_HOST}/styles/liberty`;
 

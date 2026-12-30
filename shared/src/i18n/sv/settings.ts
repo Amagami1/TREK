@@ -625,6 +625,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Behåll alltid min version',
   'settings.offline.conflicts.strategy.server': 'Behåll alltid serverversionen',
   'settings.offline.banner.offline': 'Offline', // same-as-en
+  'settings.offline.banner.serverUnavailable': 'Servern kan inte nås · cachade data används',
+  'settings.offline.banner.proxyWall': 'Inloggningsportalen blockerar TREK',
+  'settings.offline.banner.slow': 'Svag anslutning · cachade data är fortfarande tillgängliga',
   'settings.offline.banner.forced': 'Offlineläge',
   'settings.offline.banner.queued': 'Offline · {count} i kö',
   'settings.offline.banner.queued.one': 'Offline · {count} i kö',

@@ -1,10 +1,12 @@
 import { Suspense } from 'react'
+import { AMAP_DEFAULT_CENTER, AMAP_DEFAULT_ZOOM, OFM_POSITRON } from '../../constants/mapDefaults'
 import { MapView } from './MapView'
 import ErrorBoundary from '../shared/ErrorBoundary'
 import { MapViewGLMapbox, MapViewGLMaplibre } from './glLazy'
 import { useEffectiveMapEngine } from './useEffectiveMapEngine'
 import { BasemapPill } from './BasemapPill'
 import { useRoadtripHazards } from './useRoadtripHazards'
+import { resolveBasemapSpec } from './basemapSpec'
 import type { MapViewAutoProps, MapViewProps } from './mapViewContract'
 
 // Picks the renderer for the trip map from the user's settings, Leaflet or one
@@ -28,6 +30,11 @@ export function MapViewAuto(props: MapViewAutoProps) {
   const mapProps = { ...props, hazards: hazards.feed?.hazards } as MapViewProps
   const { engine: glProvider, styleOverride, tileUrlOverride, pill: pillState } = useEffectiveMapEngine(mapProps.tileUrl)
   if (tileUrlOverride) mapProps.tileUrl = tileUrlOverride
+  const basemap = resolveBasemapSpec(mapProps.tileUrl, OFM_POSITRON)
+  if (basemap.kind === 'raster' && basemap.datum === 'gcj02') {
+    mapProps.center ??= AMAP_DEFAULT_CENTER
+    mapProps.zoom ??= AMAP_DEFAULT_ZOOM
+  }
   const pill = <BasemapPill state={pillState} />
   // One chunk per engine: picking the binding here is what keeps mapbox-gl and
   // maplibre-gl out of each other's downloads.

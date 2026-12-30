@@ -114,6 +114,12 @@ function isVideo(file: TripFile): boolean {
   return file.mime_type.startsWith('video/')
 }
 
+function shouldPrefetchFile(file: TripFile): boolean {
+  if (!file.url || isVideo(file)) return false
+  // Booking images often contain the ticket or QR code needed without a signal.
+  return !isPhoto(file) || file.reservation_id != null || file.linked_reservation_ids?.some(id => id != null) === true
+}
+
 // ── Core logic ────────────────────────────────────────────────────────────────
 
 /** Fetch bundle + write all entities for one trip into Dexie. */
@@ -233,15 +239,15 @@ async function cacheTripTours(tripId: number, isCurrent: () => boolean): Promise
   await Promise.allSettled(unread.map(walk => tourRepo.detail(tripId, walk.place_id)))
 }
 
-/** Cache non-photo file blobs for a trip. Fire-and-forget safe. */
+/** Cache documents and booking images for a trip. Fire-and-forget safe. */
 async function cacheFilesForTrip(tripId: number, files: TripFile[], isCurrent: () => boolean): Promise<void> {
-  const nonPhotos = files.filter(f => f.url && !isPhoto(f) && !isVideo(f))
+  const travelDocuments = files.filter(shouldPrefetchFile)
   // `present` is what syncMeta.filesCachedCount reports (files available
   // offline afterwards); `downloaded` only counts what this run actually wrote.
   let present = 0
   let downloaded = 0
 
-  for (const file of nonPhotos) {
+  for (const file of travelDocuments) {
     if (!isCurrent()) return
     const existing = await offlineDb.blobCache.get(file.url!)
     if (!isCurrent()) return

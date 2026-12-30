@@ -630,6 +630,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Mantieni sempre la mia versione',
   'settings.offline.conflicts.strategy.server': 'Mantieni sempre la versione del server',
   'settings.offline.banner.offline': 'Offline', // same-as-en
+  'settings.offline.banner.serverUnavailable': 'Server irraggiungibile · vengono usati i dati in cache',
+  'settings.offline.banner.proxyWall': 'Il portale di accesso blocca TREK',
+  'settings.offline.banner.slow': 'Connessione debole · i dati in cache restano disponibili',
   'settings.offline.banner.forced': 'Modalità offline',
   'settings.offline.banner.queued': 'Offline · {count} in coda',
   'settings.offline.banner.queued.one': 'Offline · {count} in coda',

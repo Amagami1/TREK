@@ -305,16 +305,18 @@ describe('tripSyncManager — file blob caching', () => {
     expect(await offlineDb.trips.get(613)).toBeDefined()
   })
 
-  it('FE-SYNC-PREP-015: photos and videos are never pulled into the bounded blob cache', async () => {
+  it('FE-SYNC-PREP-015: caches booking photos and documents but skips ordinary photos and all videos', async () => {
     await prepareWithFiles(614, [
       buildTripFile({ id: 905, trip_id: 614, url: '/api/trips/614/files/905/download', mime_type: 'image/jpeg' }),
-      buildTripFile({ id: 906, trip_id: 614, url: '/api/trips/614/files/906/download', mime_type: 'video/mp4' }),
+      buildTripFile({ id: 906, trip_id: 614, url: '/api/trips/614/files/906/download', mime_type: 'video/mp4', reservation_id: 1 }),
       buildTripFile({ id: 907, trip_id: 614, url: '/api/trips/614/files/907/download', mime_type: 'application/pdf' }),
+      buildTripFile({ id: 908, trip_id: 614, url: '/api/trips/614/files/908/download', mime_type: 'image/png', reservation_id: 1 }),
+      buildTripFile({ id: 909, trip_id: 614, url: '/api/trips/614/files/909/download', mime_type: 'image/webp', linked_reservation_ids: [1] }),
     ])
 
     const cached = await offlineDb.blobCache.toArray()
-    expect(cached.map(e => e.url)).toEqual(['/api/trips/614/files/907/download'])
-    expect((await offlineDb.syncMeta.get(614))!.filesCachedCount).toBe(1)
+    expect(cached.map(e => e.url)).toEqual([907, 908, 909].map(id => '/api/trips/614/files/' + id + '/download'))
+    expect((await offlineDb.syncMeta.get(614))!.filesCachedCount).toBe(3)
   })
 
   it('FE-SYNC-PREP-021: a trip that lost all its files has its cached-file count reset', async () => {

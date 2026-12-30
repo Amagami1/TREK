@@ -76,6 +76,32 @@ describe('Maps e2e (real auth guard + temp SQLite)', () => {
     expect(res.body).toEqual({ error: 'Access token required', code: 'AUTH_REQUIRED' });
   });
 
+  it('requires a session and validates Amap route coordinates', async () => {
+    const path = '/api/maps/amap-route';
+    const waypoints = [
+      { lat: 39.91, lng: 116.39 },
+      { lat: 39.94, lng: 116.41 },
+    ];
+    const anon = await request(server).post(path).send({ profile: 'driving', waypoints });
+    expect(anon.status).toBe(401);
+    const invalid = await request(server)
+      .post(path)
+      .set('Cookie', sessionCookie(1))
+      .send({ profile: 'driving', waypoints: [{ lat: 99, lng: 116 }, waypoints[1]] });
+    expect(invalid.status).toBe(400);
+    const outside = await request(server)
+      .post(path)
+      .set('Cookie', sessionCookie(1))
+      .send({
+        profile: 'walking',
+        waypoints: [
+          { lat: 48.85, lng: 2.35 },
+          { lat: 48.86, lng: 2.36 },
+        ],
+      });
+    expect(outside.status).toBe(422);
+  });
+
   it('400 when authenticated but query is missing', async () => {
     const res = await request(server).post('/api/maps/search').set('Cookie', sessionCookie(1)).send({});
     expect(res.status).toBe(400);

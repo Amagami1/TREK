@@ -1,3 +1,5 @@
+import { AMAP_ROAD_TILE_URL } from '@trek/shared'
+
 export const DEFAULT_MAP_LAT = 0
 export const DEFAULT_MAP_LNG = 0
 export const DEFAULT_MAP_ZOOM = 2
@@ -103,7 +105,9 @@ const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright
  * map switches to the shifted CRS in components/Map/gcj02Crs.ts. Anything added
  * here that serves GCJ-02 tiles must be recognised by that predicate too.
  */
-export const AMAP_ROAD = 'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}'
+export const AMAP_ROAD = AMAP_ROAD_TILE_URL
+export const AMAP_DEFAULT_CENTER: [number, number] = [35.8617, 104.1954]
+export const AMAP_DEFAULT_ZOOM = 4
 export const AMAP_SATELLITE = 'https://webst01.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}'
 export const AMAP_ATTRIBUTION = '&copy; <a href="https://amap.com">高德地图</a>'
 

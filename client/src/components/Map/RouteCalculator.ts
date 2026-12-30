@@ -1,5 +1,6 @@
 import { useSettingsStore } from '../../store/settingsStore'
 import { pluginsApi } from '../../api/client'
+import { fetchAmapRoute } from '../../api/amapRouting'
 import type { RouteEngine, RouteResult, RouteSegment, RouteWithLegs, SnappedWaypoint, Waypoint, RouteAnchors } from '../../types'
 import { haversineKm } from '../../utils/geo'
 import { countRoute } from './routeUsageCounter'
@@ -9,7 +10,7 @@ import { formatDuration, formatRouteDistance, getDistanceUnit, legSegment } from
 import type { RouteAlternative } from './routeTypes'
 import { valhallaAvailable, valhallaPlansDays, valhallaRoutesDays, type AvoidClass } from './valhallaRoute'
 import { EXCLUDABLE_CLASSES, valhallaDayAlternatives, valhallaDayRoute, valhallaExcluding } from './valhallaDayRoute'
-import { furthestFrom, sameRoad, type RouteUsageSurface } from '@trek/shared'
+import { furthestFrom, matchAmapRouteProfile, sameRoad, type AmapRouteProfile, type RouteUsageSurface } from '@trek/shared'
 
 // FOSSGIS hosts OSRM with real per-profile routing (car/foot/bike) — the
 // project-osrm.org demo is car-only (it ignores the profile in the URL). Use
@@ -247,6 +248,7 @@ export function avoidedClasses(profile: RouteProfileKey, avoid: readonly AvoidCl
  * the relay rests, is drawn by OSRM, and the answer says so in its `engine`.
  */
 export function routeEngineFor(profile: RouteProfileKey, avoid: readonly AvoidClass[]): RouteEngine {
+  if (matchAmapRouteProfile(profile)) return 'amap'
   if (parsePluginProfile(profile)) return 'plugin'
   if (avoidedClasses(profile, avoid).length) return 'valhalla'
   return builtInProfile(profile) && valhallaPlansDays() ? 'valhalla' : 'osrm'
@@ -577,19 +579,54 @@ interface OsrmLeg { distance: number; duration: number }
  */
 export async function calculateRouteWithLegs(
   waypoints: Waypoint[],
-  { signal, profile = 'driving', tripId, dayId, avoid = [] }: {
-    signal?: AbortSignal
-    profile?: RouteProfileKey
-    tripId?: number | string | null
-    dayId?: number | null
-    /** Road classes to weight away. Only the driving profile has any, and only Valhalla can. */
-    avoid?: readonly AvoidClass[]
-  } = {}
+  options: RouteWithLegsOptions = {},
 ): Promise<RouteWithLegs> {
   if (!waypoints || waypoints.length < 2) {
     return { coordinates: [], distance: 0, duration: 0, legs: [] }
   }
+  const amap = matchAmapRouteProfile(options.profile)
+  if (!amap) return calculateStandardRoute(waypoints, options)
+  try {
+    return await calculateAmapRoute(amap, waypoints, options.signal)
+  } catch (error) {
+    if (options.signal?.aborted || amap === 'transit') throw error
+    return calculateStandardRoute(waypoints, { ...options, profile: amap })
+  }
+}
 
+interface RouteWithLegsOptions {
+  signal?: AbortSignal
+  profile?: RouteProfileKey
+  tripId?: number | string | null
+  dayId?: number | null
+  /** Road classes to weight away. Only the driving profile has any, and only Valhalla can. */
+  avoid?: readonly AvoidClass[]
+}
+
+async function calculateAmapRoute(
+  profile: AmapRouteProfile, waypoints: Waypoint[], signal?: AbortSignal,
+): Promise<RouteWithLegs> {
+  const coords = waypoints.map(({ lng, lat }) => lng + ',' + lat).join(';')
+  const cacheKey = ['amap', profile, getDistanceUnit(), coords].join(':')
+  const cached = await storedRoute(cacheKey)
+  if (cached) return withEngine(cached, 'amap')
+  const route = await routerAnswer(fetchAmapRoute(profile, waypoints, signal))
+  const result: RouteWithLegs = {
+    ...route,
+    engine: 'amap',
+    legs: route.legs.map((leg, index) => ({
+      ...legSegment(leg, index, waypoints),
+      durationText: formatDuration(leg.duration),
+    })),
+  }
+  cacheRoute(cacheKey, result)
+  return result
+}
+
+async function calculateStandardRoute(
+  waypoints: Waypoint[],
+  { signal, profile = 'driving', tripId, dayId, avoid = [] }: RouteWithLegsOptions,
+): Promise<RouteWithLegs> {
   const valhallaDay = valhallaProfile(profile, avoid)
   const avoiding = avoidedClasses(profile, avoid)
 

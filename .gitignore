@@ -77,3 +77,4 @@ minio-licence.key
 
 # Built by server/scripts/build-atlas-mesh.mjs (npm run dev/build, Docker build)
 server/assets/atlas-mesh/
+server/.dev-demo/

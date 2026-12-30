@@ -10,7 +10,11 @@
  * so everything after it, Express and the plugin children included, reads the
  * cleaned value.
  */
-import { normalizeEnvAtBoot, validateEnvAtBoot } from './env';
+import { normalizeEnvAtBoot, readEnv, validateEnvAtBoot } from './env';
 
 normalizeEnvAtBoot();
 validateEnvAtBoot();
+if (!process.env.TZ) {
+  const { tz } = readEnv().app;
+  if (tz) process.env.TZ = tz;
+}

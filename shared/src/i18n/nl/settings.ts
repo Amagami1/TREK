@@ -632,6 +632,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Altijd mijn versie behouden',
   'settings.offline.conflicts.strategy.server': 'Altijd de serverversie behouden',
   'settings.offline.banner.offline': 'Offline', // same-as-en
+  'settings.offline.banner.serverUnavailable': 'Server onbereikbaar · gegevens uit de cache worden gebruikt',
+  'settings.offline.banner.proxyWall': 'Het aanmeldportaal blokkeert TREK',
+  'settings.offline.banner.slow': 'Zwakke verbinding · gegevens in de cache blijven beschikbaar',
   'settings.offline.banner.forced': 'Offlinemodus',
   'settings.offline.banner.queued': 'Offline · {count} in wachtrij',
   'settings.offline.banner.queued.one': 'Offline · {count} in wachtrij',

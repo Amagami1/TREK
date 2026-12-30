@@ -1,7 +1,7 @@
 // FE-SYNC-CONNECTIVITY: probeNow must tell a genuine offline (network error —
 // never tear down the SW) apart from an edge-proxy auth wall (#1346).
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { probeNow } from '../../../src/sync/connectivity'
+import { getConnectivityWarning, isReachable, probeNow } from '../../../src/sync/connectivity'
 
 function setOnline(v: boolean): void {
   Object.defineProperty(navigator, 'onLine', { value: v, configurable: true })
@@ -18,6 +18,18 @@ afterEach(() => {
 })
 
 describe('FE-SYNC-CONNECTIVITY: probeNow offline vs proxy-wall (#1346)', () => {
+  it('reports a server error separately from a successful but slow health probe', async () => {
+    fetchReturns({ type: 'basic', ok: false, status: 503, headers: new Headers() })
+    expect(await probeNow()).toBe('offline')
+    expect(getConnectivityWarning()).toBe('serverUnavailable')
+
+    vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(1_100)
+    fetchReturns({ ok: true, headers: new Headers({ 'content-type': 'application/json' }) })
+    expect(await probeNow()).toBe('online')
+    expect(getConnectivityWarning()).toBe('slow')
+    expect(isReachable()).toBe(true)
+  })
+
   it('FE-SYNC-CONNECTIVITY-001: navigator.onLine false → "offline"', async () => {
     setOnline(false)
     expect(await probeNow()).toBe('offline')

@@ -632,6 +632,9 @@ const settings: TranslationStrings = {
   'settings.offline.conflicts.strategy.mine': 'Mindig az én verzióm megtartása',
   'settings.offline.conflicts.strategy.server': 'Mindig a szerver verziójának megtartása',
   'settings.offline.banner.offline': 'Offline', // same-as-en
+  'settings.offline.banner.serverUnavailable': 'A szerver nem érhető el · gyorsítótárazott adatok használata',
+  'settings.offline.banner.proxyWall': 'A bejelentkezési átjáró blokkolja a TREK-et',
+  'settings.offline.banner.slow': 'Gyenge kapcsolat · a gyorsítótárazott adatok elérhetők',
   'settings.offline.banner.forced': 'Offline mód',
   'settings.offline.banner.queued': 'Offline · {count} sorban',
   'settings.offline.banner.queued.one': 'Offline · {count} sorban',

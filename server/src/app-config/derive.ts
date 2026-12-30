@@ -36,6 +36,7 @@ export type RawEnv = Record<string, string | undefined>;
 
 export function deriveApp(raw: RawEnv) {
   const nodeEnv = raw.NODE_ENV;
+  const chinaRegion = raw.TREK_REGION?.trim().toLowerCase() === 'cn';
   return {
     /** Raw NODE_ENV — for the case-SENSITIVE sites (`=== 'production'` in globalMiddleware HSTS, platform statics, spa-fallback; `=== 'development'` in authService.dev_mode). */
     nodeEnv,
@@ -54,20 +55,22 @@ export function deriveApp(raw: RawEnv) {
     appVersion: imageVersion() ?? raw.APP_VERSION,
     /** Raw APP_URL — trailing-slash stripping differs per site (feeds strips one, notifications strips all). */
     appUrl: raw.APP_URL,
-    tz: raw.TZ,
+    tz: raw.TZ || (chinaRegion ? 'Asia/Shanghai' : undefined),
     logLevel: raw.LOG_LEVEL,
-    /** Resolved: lowercased, validated against the supported set, falls back to 'en' (src/config.ts semantics). */
-    defaultLanguage: resolveDefaultLanguage(raw.DEFAULT_LANGUAGE),
+    chinaRegion,
+    devDemoDir:
+      nodeEnv === 'development' && parseBool(raw.DEMO_MODE) === true ? raw.TREK_DEV_DEMO_DIR?.trim() : undefined,
+    defaultLanguage: resolveDefaultLanguage(raw.DEFAULT_LANGUAGE, chinaRegion ? 'zh' : 'en'),
   };
 }
 
-function resolveDefaultLanguage(raw: string | undefined): string {
-  const lang = raw?.toLowerCase() || 'en';
+function resolveDefaultLanguage(raw: string | undefined, fallback: string): string {
+  const lang = raw?.trim().toLowerCase();
   // Case-insensitive match resolved to the CANONICAL code (zh-TW, not zh-tw).
   // The legacy lowercase-only `includes` could never match zh-TW and silently
   // fell back to English for a supported language — deliberate fix.
   const canonical = SUPPORTED_LANGUAGE_CODES.find((c) => c.toLowerCase() === lang);
-  return canonical ?? 'en';
+  return canonical ?? fallback;
 }
 
 /**
@@ -183,7 +186,7 @@ export function deriveMaps(raw: RawEnv) {
     placesApiKey: raw.PLACES_API_KEY || undefined,
     /** The same two knobs for Amap (高德), which an install in China uses instead. */
     amapApiBase: raw.AMAP_API_BASE || undefined,
-    amapApiKey: raw.AMAP_API_KEY || undefined,
+    amapApiKey: raw.AMAP_API_KEY?.trim() || raw.AMAP_WEB_SERVICE_KEY?.trim() || undefined,
     /**
      * Amap's optional 数字签名 secret. A key created with one rejects every
      * unsigned request, so this is not a hardening option — it is required

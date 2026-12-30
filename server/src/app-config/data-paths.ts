@@ -60,13 +60,14 @@ export interface DataPaths {
  * caller's decision.
  */
 export function resolveDataPaths(
-  env: { db: Pick<AppEnv['db'], 'trekDbFile'> } = readEnv(),
+  env: { db: Pick<AppEnv['db'], 'trekDbFile'>; app?: Pick<AppEnv['app'], 'devDemoDir'> } = readEnv(),
   root: string = SERVER_ROOT,
 ): DataPaths {
-  const dataDir = path.join(root, 'data');
+  const dataRoot = env.app?.devDemoDir || root;
+  const dataDir = path.join(dataRoot, 'data');
   return {
     dataDir,
-    uploadsDir: path.join(root, 'uploads'),
+    uploadsDir: path.join(dataRoot, 'uploads'),
     backupsDir: path.join(dataDir, 'backups'),
     tmpDir: path.join(dataDir, 'tmp'),
     logsDir: path.join(dataDir, 'logs'),
